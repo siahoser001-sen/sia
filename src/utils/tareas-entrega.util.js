@@ -97,6 +97,13 @@ async function estudianteMatriculado(estudianteId, grupoId) {
   return rows.length > 0;
 }
 
+async function tareaDelGrupoMateria(tarea, materiaId, grupoId) {
+  if (!tarea) return false;
+  if (grupoId && tarea.grupo_id !== grupoId) return false;
+  if (materiaId && tarea.materia_id !== materiaId) return false;
+  return true;
+}
+
 // Mismo criterio que _puedeVerTareas de tareas.controller.js:
 // admin/superadmin de la institución, docente asignado a la materia
 // en el curso de la tarea o director de ese curso.
@@ -149,16 +156,20 @@ async function archivosDeEntrega(entregaId) {
 }
 
 // Archivos de todas las entregas de una tarea, agrupados por estudiante.
-async function archivosPorTarea(tareaId) {
+async function archivosPorTarea(tareaId, grupoId = null, materiaId = null) {
+  const condiciones = ['e.tarea_id = ?'];
+  const params = [tareaId];
+  if (grupoId) { condiciones.push('e.grupo_id = ?'); params.push(grupoId); }
+  if (materiaId) { condiciones.push('e.materia_id = ?'); params.push(materiaId); }
   const [rows] = await pool.query(
     `SELECT e.estudiante_id, ea.archivo_id AS id, ar.nombre_original, ar.mime_type,
             ar.tamanio_bytes, ea.creado_en, e.tarea_id
      FROM entregas_tareas e
      JOIN entregas_archivos ea ON ea.entrega_id = e.id
      JOIN archivos ar ON ar.id = ea.archivo_id
-     WHERE e.tarea_id = ?
+     WHERE ${condiciones.join(' AND ')}
      ORDER BY ea.creado_en ASC`,
-    [tareaId]
+    params
   );
   const mapa = {};
   for (const row of rows) {
@@ -170,17 +181,19 @@ async function archivosPorTarea(tareaId) {
 
 // Archivos del estudiante en todas las tareas publicadas de su curso,
 // agrupados por tarea (una sola consulta para el listado del estudiante).
-async function archivosPorEstudianteGrupo(estudianteId, grupoId) {
+async function archivosPorEstudianteGrupo(estudianteId, grupoId, materiaId = null) {
+  const condiciones = ['e.estudiante_id = ?', 'e.grupo_id = ?'];
+  const params = [estudianteId, grupoId];
+  if (materiaId) { condiciones.push('e.materia_id = ?'); params.push(materiaId); }
   const [rows] = await pool.query(
     `SELECT e.tarea_id, ea.archivo_id AS id, ar.nombre_original, ar.mime_type,
             ar.tamanio_bytes, ea.creado_en
      FROM entregas_tareas e
      JOIN entregas_archivos ea ON ea.entrega_id = e.id
      JOIN archivos ar ON ar.id = ea.archivo_id
-     JOIN tareas t ON t.id = e.tarea_id
-     WHERE e.estudiante_id = ? AND t.grupo_id = ?
+     WHERE ${condiciones.join(' AND ')}
      ORDER BY ea.creado_en ASC`,
-    [estudianteId, grupoId]
+    params
   );
   const mapa = {};
   for (const row of rows) {
@@ -209,6 +222,7 @@ module.exports = {
   obtenerPeriodo,
   periodoAbierto,
   estudianteMatriculado,
+  tareaDelGrupoMateria,
   puedeVerEntregas,
   archivosDeEntrega,
   archivosPorTarea,

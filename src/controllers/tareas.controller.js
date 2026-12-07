@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 //  tareas.controller.js — MySQL
 //  Asignación de tareas por materia/curso/periodo (tabla `tareas`)
 //  y entregas de los estudiantes (tabla `entregas_tareas`, con
@@ -248,6 +248,12 @@ exports.listarPorMateria = async (req, res) => {
       }
       grupoId = grupos[0] || null;
     }
+    if (!grupoId) {
+      return res.status(400).json({ ok: false, mensaje: 'Indica el curso de la materia.' });
+    }
+    if (!(await materiaPerteneceAlGrupo(pool, materia.id, grupoId))) {
+      return res.status(404).json({ ok: false, mensaje: 'La materia no pertenece a ese curso.' });
+    }
     if (!(await _puedeVerTareas(req, materia, grupoId))) {
       return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para ver las tareas de esta materia.' });
     }
@@ -263,17 +269,17 @@ exports.listarPorMateria = async (req, res) => {
               t.valor_max, t.estado, t.permitir_tardias, t.recibir_entregas,
               t.archivo_id, a.nombre_original AS archivo_nombre,
               pi.peso_pct,
-              (SELECT COUNT(*) FROM entregas_tareas e WHERE e.tarea_id = t.id AND e.estado <> 'pendiente') AS con_entrega,
-              (SELECT COUNT(*) FROM entregas_tareas e WHERE e.tarea_id = t.id) AS total_entregas
+              (SELECT COUNT(*) FROM entregas_tareas e WHERE e.tarea_id = t.id AND e.grupo_id = ? AND e.materia_id = ? AND e.estado <> 'pendiente') AS con_entrega,
+              (SELECT COUNT(*) FROM entregas_tareas e WHERE e.tarea_id = t.id AND e.grupo_id = ? AND e.materia_id = ?) AS total_entregas
        FROM tareas t
        LEFT JOIN archivos a ON a.id = t.archivo_id
        LEFT JOIN plan_evaluacion_items pi ON pi.id = t.plan_item_id
-       WHERE t.materia_id = ? AND t.periodo_id = ? ${grupoId ? 'AND t.grupo_id = ?' : ''}
+       WHERE t.materia_id = ? AND t.periodo_id = ? AND t.grupo_id = ?
        ORDER BY t.fecha_entrega ASC, t.created_at ASC`,
-      grupoId ? [materiaId, periodoId, grupoId] : [materiaId, periodoId]
+      [grupoId, materiaId, grupoId, materiaId, materiaId, periodoId, grupoId]
     );
 
-    return res.json({ ok: true, periodo_id: periodoId, tareas });
+    return res.json({ ok: true, periodo_id: periodoId, grupo_id: grupoId, tareas });
   } catch (err) {
     console.error('listarPorMateria tareas:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
@@ -345,10 +351,11 @@ exports.crear = async (req, res) => {
     let planItem = null;
     if (plan_item_id) {
       const [items] = await pool.query(
-        `SELECT id, materia_id, periodo_id, nombre, peso_pct FROM plan_evaluacion_items WHERE id = ? LIMIT 1`,
+        `SELECT id, materia_id, periodo_id, grupo_id, nombre, peso_pct FROM plan_evaluacion_items WHERE id = ? LIMIT 1`,
         [plan_item_id]
       );
-      if (!items.length || items[0].materia_id !== materia_id || items[0].periodo_id !== periodo_id) {
+      if (!items.length || items[0].materia_id !== materia_id || items[0].periodo_id !== periodo_id
+        || (items[0].grupo_id && items[0].grupo_id !== grupoId)) {
         return res.status(400).json({ ok: false, mensaje: 'La actividad no pertenece a esta materia y periodo.' });
       }
       planItem = items[0];
@@ -623,15 +630,25 @@ exports.publicar = async (req, res) => {
 exports.listarPorEstudiante = async (req, res) => {
   const estudianteId = req.usuario.id;
   const materiaFiltro = req.query.materia || null;
+  const grupoFiltro = req.query.grupo_id || null;
   try {
     const [matriculas] = await pool.query(
-      `SELECT grupo_id FROM matriculas WHERE estudiante_id = ? AND estado = 'activa' LIMIT 1`,
+      `SELECT grupo_id FROM matriculas WHERE estudiante_id = ? AND estado = 'activa'`,
       [estudianteId]
     );
     if (!matriculas.length) return res.json({ ok: true, tareas: [] });
-    const grupoId = matriculas[0].grupo_id;
 
-    // Publica los borradores cuyo periodo ya abrió (D6).
+    let grupoId = grupoFiltro || (matriculas.length === 1 ? matriculas[0].grupo_id : null);
+    if (!grupoId) {
+      return res.status(400).json({ ok: false, mensaje: 'Indica el curso que deseas consultar.' });
+    }
+    if (!matriculas.some(m => m.grupo_id === grupoId)) {
+      return res.status(403).json({ ok: false, mensaje: 'No estás matriculado activo en ese curso.' });
+    }
+    if (materiaFiltro && !(await materiaPerteneceAlGrupo(pool, materiaFiltro, grupoId))) {
+      return res.status(404).json({ ok: false, mensaje: 'La materia no pertenece a ese curso.' });
+    }
+
     await _promoverBorradores(req.usuario.institucion_id);
 
     const filtroMateria = materiaFiltro ? 'AND t.materia_id = ?' : '';
@@ -640,7 +657,7 @@ exports.listarPorEstudiante = async (req, res) => {
       : [estudianteId, grupoId];
 
     const [tareas] = await pool.query(
-      `SELECT t.id, t.materia_id, m.nombre AS materia, t.titulo, t.descripcion,
+      `SELECT t.id, t.materia_id, t.grupo_id, m.nombre AS materia, t.titulo, t.descripcion,
               t.fecha_asig,
               DATE_FORMAT(t.fecha_entrega, '%Y-%m-%d %H:%i:%s') AS fecha_entrega,
               DATE_FORMAT(t.fecha_entrega, '%Y-%m-%d %H:%i:%s') AS fecha_limite,
@@ -661,7 +678,7 @@ exports.listarPorEstudiante = async (req, res) => {
        JOIN materias m ON m.id = t.materia_id
        LEFT JOIN plan_evaluacion_items pi ON pi.id = t.plan_item_id
        LEFT JOIN archivos a ON a.id = t.archivo_id
-       LEFT JOIN entregas_tareas e ON e.tarea_id = t.id AND e.estudiante_id = ?
+       LEFT JOIN entregas_tareas e ON e.tarea_id = t.id AND e.estudiante_id = ? AND e.grupo_id = t.grupo_id AND e.materia_id = t.materia_id
        WHERE t.grupo_id = ? AND t.estado = 'publicada' ${filtroMateria}
        ORDER BY t.fecha_entrega ASC, t.created_at ASC`,
       params
@@ -670,9 +687,6 @@ exports.listarPorEstudiante = async (req, res) => {
     const archivosPorTareaMap = await archivosPorEstudianteGrupo(estudianteId, grupoId);
     for (const tarea of tareas) {
       tarea.archivos = archivosPorTareaMap[tarea.id] || [];
-      // Material que subió el docente a la actividad (tareas.archivo_id).
-      // console.log temporal: verificar cuántos archivos del profesor devuelve por actividad.
-      console.log('[DEBUG listarPorEstudiante] tarea_id=%s material=%s archivos_entrega=%s', tarea.id, tarea.material_id ? 'si' : 'no', Array.isArray(tarea.archivos) ? tarea.archivos.length : 0);
       tarea.material = tarea.material_id
         ? {
             id: tarea.material_id,
@@ -690,7 +704,7 @@ exports.listarPorEstudiante = async (req, res) => {
       delete tarea.material_creado;
     }
 
-    return res.json({ ok: true, tareas });
+    return res.json({ ok: true, grupo_id: grupoId, tareas });
   } catch (err) {
     console.error('listarPorEstudiante tareas:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
@@ -811,13 +825,15 @@ exports.entregar = async (req, res) => {
     const estado = tardia ? 'tarde' : 'entregada';
 
     await pool.query(
-      `INSERT INTO entregas_tareas (id, tarea_id, estudiante_id, comentario, estado, entrega_tarde, fecha_entrega)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO entregas_tareas (id, tarea_id, grupo_id, materia_id, estudiante_id, comentario, estado, entrega_tarde, fecha_entrega)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE comentario = VALUES(comentario),
+         grupo_id = VALUES(grupo_id),
+         materia_id = VALUES(materia_id),
          entrega_tarde = IF(estado = 'calificada', entrega_tarde, VALUES(entrega_tarde)),
          estado = IF(estado = 'calificada', estado, VALUES(estado)),
          fecha_entrega = VALUES(fecha_entrega)`,
-      [randomUUID(), id, req.usuario.id, comentario || null, estado, tardia, ahora]
+      [randomUUID(), id, tarea.grupo_id, tarea.materia_id, req.usuario.id, comentario || null, estado, tardia, ahora]
     );
     await emitirActualizacionPlanMateria(req.app.get('io'), tarea.materia_id, tarea.grupo_id, { tarea_id: id });
 
@@ -857,8 +873,8 @@ exports.listarEntregas = async (req, res) => {
       `SELECT e.estudiante_id, e.estado, e.entrega_tarde,
               e.calificacion, e.feedback_doc, e.comentario, e.fecha_entrega
        FROM entregas_tareas e
-       WHERE e.tarea_id = ?`,
-      [id]
+       WHERE e.tarea_id = ? AND e.grupo_id = ? AND e.materia_id = ?`,
+      [id, tarea.grupo_id, tarea.materia_id]
     );
     const mapa = {};
     for (const en of entregas) mapa[en.estudiante_id] = en;
@@ -921,9 +937,8 @@ exports.calificarEntrega = async (req, res) => {
     await conn.query(
       `INSERT INTO entregas_tareas (id, tarea_id, estudiante_id, estado, entrega_tarde, calificacion, feedback_doc, fecha_entrega)
        VALUES (?, ?, ?, 'calificada', FALSE, ?, ?, NULL)
-       ON DUPLICATE KEY UPDATE estado = 'calificada', calificacion = COALESCE(?, calificacion), feedback_doc = ?`,
-      [
-        randomUUID(), id, estudiante_id,
+       ON DUPLICATE KEY UPDATE estado = 'calificada', calificacion = COALESCE(?, calificacion), feedback_doc = ?`,      [
+        randomUUID(), id, tarea.grupo_id, tarea.materia_id, estudiante_id,
         calificacion !== null && calificacion !== undefined ? Number(calificacion) : null,
         feedback_doc || null,
         calificacion !== null && calificacion !== undefined ? Number(calificacion) : null,
@@ -940,13 +955,13 @@ exports.calificarEntrega = async (req, res) => {
       if (item && item.peso_pct !== null) {
         await conn.query(
           `INSERT INTO notas
-             (id, estudiante_id, materia_id, periodo_id, docente_id, tipo_nota, descripcion,
+             (id, estudiante_id, materia_id, grupo_id, periodo_id, docente_id, tipo_nota, descripcion,
               valor, valor_max, peso_pct, plan_item_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON DUPLICATE KEY UPDATE valor = VALUES(valor), valor_max = VALUES(valor_max),
-             docente_id = VALUES(docente_id), peso_pct = VALUES(peso_pct)`,
+             grupo_id = VALUES(grupo_id), docente_id = VALUES(docente_id), peso_pct = VALUES(peso_pct)`,
           [
-            randomUUID(), estudiante_id, tarea.materia_id, tarea.periodo_id,
+            randomUUID(), estudiante_id, tarea.materia_id, tarea.grupo_id, tarea.periodo_id,
             tarea.docente_id, item.nombre.slice(0, 60), tarea.titulo,
             Number(calificacion), Number(tarea.valor_max), Number(item.peso_pct), tarea.plan_item_id,
           ]

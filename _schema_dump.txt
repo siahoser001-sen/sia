@@ -1,0 +1,2302 @@
+﻿###FILE:01_sia_base.sql
+-- ============================================================
+--  SIA â€” Base de datos MySQL
+--  Ejecutar en MySQL Workbench sobre la base sia_db
+--  Orden: primero este archivo, luego 02_sia_v2.sql
+-- ============================================================
+
+CREATE DATABASE IF NOT EXISTS sia_db
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE sia_db;
+
+-- Fuerza la codificaciÃ³n de ESTA sesiÃ³n de importaciÃ³n a utf8mb4,
+-- sin importar cÃ³mo estÃ© configurado phpMyAdmin/MySQL Workbench/CLI
+-- de quien lo importa. Esto es lo que evita que "AndrÃ©s" quede
+-- guardado como "AndrÃƒÂ©s" si el importador no declara la codificaciÃ³n.
+SET NAMES utf8mb4;
+
+-- â”€â”€ Ãreas del conocimiento (globales) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE areas (
+    id          CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    nombre      VARCHAR(100) NOT NULL UNIQUE,
+    descripcion TEXT,
+    color_hex   CHAR(7)      DEFAULT '#4A90D9',
+    icono       VARCHAR(50)
+);
+
+INSERT INTO areas (nombre, color_hex, icono) VALUES
+    ('MatemÃ¡ticas',              '#E74C3C', 'calculator'),
+    ('Lenguaje y ComunicaciÃ³n',  '#3498DB', 'book-open'),
+    ('Ciencias Naturales',       '#27AE60', 'leaf'),
+    ('Ciencias Sociales',        '#F39C12', 'globe'),
+    ('EducaciÃ³n ArtÃ­stica',      '#9B59B6', 'palette'),
+    ('EducaciÃ³n FÃ­sica',         '#1ABC9C', 'activity'),
+    ('TecnologÃ­a e InformÃ¡tica', '#2C3E50', 'monitor'),
+    ('InglÃ©s',                   '#E67E22', 'message-circle'),
+    ('Ã‰tica y Valores',          '#795548', 'heart'),
+    ('ReligiÃ³n',                 '#607D8B', 'sun');
+
+-- â”€â”€ Instituciones â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE instituciones (
+    id                  CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    nombre              VARCHAR(200) NOT NULL,
+    nit                 VARCHAR(20)  UNIQUE,
+    codigo_dane         VARCHAR(12)  UNIQUE,
+    direccion           VARCHAR(300),
+    municipio           VARCHAR(100),
+    departamento        VARCHAR(100) DEFAULT 'Antioquia',
+    telefono            VARCHAR(20),
+    email_institucional VARCHAR(150),
+    logo_url            TEXT,
+    sede_principal_id   CHAR(36)     REFERENCES instituciones(id),
+    activa              BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- â”€â”€ ConfiguraciÃ³n por instituciÃ³n â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE configuracion (
+    id               CHAR(36)      PRIMARY KEY DEFAULT (UUID()),
+    institucion_id   CHAR(36)      NOT NULL UNIQUE,
+    nota_minima      DECIMAL(5,2)  NOT NULL DEFAULT 1.0,
+    nota_maxima      DECIMAL(5,2)  NOT NULL DEFAULT 5.0,
+    nota_aprobatoria DECIMAL(5,2)  NOT NULL DEFAULT 3.0,
+    num_periodos     SMALLINT      NOT NULL DEFAULT 4,
+    tipo_periodo     VARCHAR(20)   NOT NULL DEFAULT 'bimestre',
+    permite_acudiente_ver_notas BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (institucion_id) REFERENCES instituciones(id) ON DELETE CASCADE
+);
+
+-- â”€â”€ Periodos acadÃ©micos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE periodos_academicos (
+    id               CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    institucion_id   CHAR(36)     NOT NULL,
+    nombre           VARCHAR(100) NOT NULL,
+    anio_lectivo     SMALLINT     NOT NULL,
+    numero_periodo   SMALLINT     NOT NULL,
+    fecha_inicio     DATE         NOT NULL,
+    fecha_fin        DATE         NOT NULL,
+    activo           BOOLEAN      NOT NULL DEFAULT FALSE,
+    created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (institucion_id) REFERENCES instituciones(id) ON DELETE CASCADE,
+    UNIQUE KEY uq_periodo (institucion_id, anio_lectivo, numero_periodo),
+    CONSTRAINT chk_fechas CHECK (fecha_fin > fecha_inicio)
+);
+
+-- â”€â”€ Grados â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE grados (
+    id             CHAR(36)    PRIMARY KEY DEFAULT (UUID()),
+    institucion_id CHAR(36)    NOT NULL,
+    nombre         VARCHAR(50) NOT NULL,
+    nivel          VARCHAR(30) NOT NULL,
+    orden          SMALLINT    NOT NULL,
+    activo         BOOLEAN     NOT NULL DEFAULT TRUE,
+    FOREIGN KEY (institucion_id) REFERENCES instituciones(id) ON DELETE CASCADE,
+    UNIQUE KEY uq_grado (institucion_id, nombre)
+);
+
+-- â”€â”€ Grupos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE grupos (
+    id             CHAR(36)    PRIMARY KEY DEFAULT (UUID()),
+    grado_id       CHAR(36)    NOT NULL,
+    nombre         VARCHAR(10) NOT NULL,
+    capacidad_max  SMALLINT    DEFAULT 35,
+    activo         BOOLEAN     NOT NULL DEFAULT TRUE,
+    created_at     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (grado_id) REFERENCES grados(id) ON DELETE CASCADE,
+    UNIQUE KEY uq_grupo (grado_id, nombre)
+);
+
+-- â”€â”€ Materias â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE materias (
+    id             CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    area_id        CHAR(36)     NOT NULL,
+    grado_id       CHAR(36)     NOT NULL,
+    nombre         VARCHAR(150) NOT NULL,
+    descripcion    TEXT,
+    intensidad_hs  SMALLINT,
+    activa         BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (area_id)   REFERENCES areas(id),
+    FOREIGN KEY (grado_id)  REFERENCES grados(id) ON DELETE CASCADE,
+    UNIQUE KEY uq_materia (area_id, grado_id, nombre)
+);
+
+-- â”€â”€ Usuarios (tabla central) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE usuarios (
+    id               CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    institucion_id   CHAR(36),
+    rol              ENUM('superadmin','admin','docente','estudiante','acudiente') NOT NULL,
+    nombres          VARCHAR(100) NOT NULL,
+    apellidos        VARCHAR(100) NOT NULL,
+    tipo_documento   VARCHAR(10)  NOT NULL DEFAULT 'CC',
+    numero_documento VARCHAR(20)  NOT NULL,
+    email            VARCHAR(150) UNIQUE,
+    telefono         VARCHAR(20),
+    direccion        VARCHAR(300),
+    fecha_nacimiento DATE,
+    genero           CHAR(1),
+    foto_url         TEXT,
+    password_hash    TEXT,
+    activo           BOOLEAN      NOT NULL DEFAULT TRUE,
+    ultimo_acceso    DATETIME,
+    created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (institucion_id) REFERENCES instituciones(id),
+    UNIQUE KEY uq_documento (tipo_documento, numero_documento),
+    INDEX idx_rol (rol),
+    INDEX idx_institucion (institucion_id)
+);
+
+-- Usuario superadmin inicial
+-- ContraseÃ±a: Admin2025!
+-- Hash verificado el 2026-07-25 con bcrypt.compare('Admin2025!', hash) => true
+-- (el hash anterior en este archivo NO correspondÃ­a a esta contraseÃ±a,
+--  por eso el login siempre fallaba con "Correo o contraseÃ±a incorrectos")
+INSERT INTO usuarios (id, rol, nombres, apellidos, tipo_documento, numero_documento, email, password_hash, activo)
+VALUES (
+    UUID(),
+    'superadmin',
+    'Oscar AndrÃ©s', 'Navarro Ochoa',
+    'CC', '1000000001',
+    'admin@sia.edu.co',
+    '$2b$10$PJmOVs.qfVp926QlFd0hCekp5otU6qOjX11q1OKYVMNfqK.Z7WniK', -- hash real de 'Admin2025!'
+    TRUE
+);
+
+-- â”€â”€ Docentes por materia â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE docentes_materias (
+    id          CHAR(36) PRIMARY KEY DEFAULT (UUID()),
+    docente_id  CHAR(36) NOT NULL,
+    materia_id  CHAR(36) NOT NULL,
+    grupo_id    CHAR(36) NOT NULL,
+    periodo_id  CHAR(36) NOT NULL,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (docente_id)  REFERENCES usuarios(id)            ON DELETE CASCADE,
+    FOREIGN KEY (materia_id)  REFERENCES materias(id)            ON DELETE CASCADE,
+    FOREIGN KEY (grupo_id)    REFERENCES grupos(id)              ON DELETE CASCADE,
+    FOREIGN KEY (periodo_id)  REFERENCES periodos_academicos(id) ON DELETE CASCADE,
+    UNIQUE KEY uq_docente_materia (docente_id, materia_id, grupo_id, periodo_id)
+);
+
+-- â”€â”€ MatrÃ­culas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE matriculas (
+    id            CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    estudiante_id CHAR(36)     NOT NULL,
+    grupo_id      CHAR(36)     NOT NULL,
+    anio_lectivo  SMALLINT     NOT NULL,
+    fecha_ingreso DATE         NOT NULL DEFAULT (CURRENT_DATE),
+    fecha_retiro  DATE,
+    estado        ENUM('activa','retirada','trasladada','graduada') NOT NULL DEFAULT 'activa',
+    observaciones TEXT,
+    created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (estudiante_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (grupo_id)      REFERENCES grupos(id)   ON DELETE CASCADE,
+    UNIQUE KEY uq_matricula (estudiante_id, grupo_id, anio_lectivo),
+    INDEX idx_estudiante (estudiante_id),
+    INDEX idx_grupo (grupo_id)
+);
+
+-- â”€â”€ Acudientes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE acudientes_estudiantes (
+    acudiente_id  CHAR(36)    NOT NULL,
+    estudiante_id CHAR(36)    NOT NULL,
+    parentesco    VARCHAR(50) DEFAULT 'Acudiente',
+    es_principal  BOOLEAN     NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (acudiente_id, estudiante_id),
+    FOREIGN KEY (acudiente_id)  REFERENCES usuarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (estudiante_id) REFERENCES usuarios(id) ON DELETE CASCADE
+);
+
+-- â”€â”€ Notas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE notas (
+    id            CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    estudiante_id CHAR(36)     NOT NULL,
+    materia_id    CHAR(36)     NOT NULL,
+    periodo_id    CHAR(36)     NOT NULL,
+    docente_id    CHAR(36)     NOT NULL,
+    tipo_nota     VARCHAR(60)  NOT NULL,
+    descripcion   VARCHAR(200),
+    valor         DECIMAL(5,2) NOT NULL,
+    valor_max     DECIMAL(5,2) NOT NULL DEFAULT 10.00,
+    peso_pct      DECIMAL(5,2) NOT NULL DEFAULT 100.00,
+    fecha_eval    DATE         NOT NULL DEFAULT (CURRENT_DATE),
+    observacion   TEXT,
+    created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (estudiante_id) REFERENCES usuarios(id)            ON DELETE CASCADE,
+    FOREIGN KEY (materia_id)    REFERENCES materias(id)            ON DELETE CASCADE,
+    FOREIGN KEY (periodo_id)    REFERENCES periodos_academicos(id),
+    FOREIGN KEY (docente_id)    REFERENCES usuarios(id),
+    INDEX idx_notas_estudiante (estudiante_id),
+    INDEX idx_notas_materia    (materia_id),
+    INDEX idx_notas_periodo    (periodo_id),
+    CONSTRAINT chk_valor  CHECK (valor >= 0 AND valor <= valor_max),
+    CONSTRAINT chk_peso   CHECK (peso_pct > 0 AND peso_pct <= 100)
+);
+
+-- â”€â”€ Asistencia â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE asistencia (
+    id            CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    estudiante_id CHAR(36)     NOT NULL,
+    materia_id    CHAR(36)     NOT NULL,
+    docente_id    CHAR(36)     NOT NULL,
+    fecha         DATE         NOT NULL,
+    estado        ENUM('presente','ausente','tarde','excusado') NOT NULL DEFAULT 'presente',
+    observacion   VARCHAR(200),
+    created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (estudiante_id) REFERENCES usuarios(id)  ON DELETE CASCADE,
+    FOREIGN KEY (materia_id)    REFERENCES materias(id)  ON DELETE CASCADE,
+    FOREIGN KEY (docente_id)    REFERENCES usuarios(id),
+    UNIQUE KEY uq_asistencia (estudiante_id, materia_id, fecha),
+    INDEX idx_asistencia_fecha (fecha)
+);
+
+-- â”€â”€ Archivos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE archivos (
+    id              CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    subido_por      CHAR(36)     NOT NULL,
+    tipo            ENUM('recurso_clase','tarea_entregada','foto_perfil','logo_institucion','comunicado','otro') NOT NULL DEFAULT 'otro',
+    nombre_original VARCHAR(255) NOT NULL,
+    nombre_storage  VARCHAR(255) NOT NULL,
+    ruta_storage    TEXT         NOT NULL,
+    mime_type       VARCHAR(100),
+    tamanio_bytes   BIGINT,
+    es_publico      BOOLEAN      NOT NULL DEFAULT FALSE,
+    ref_materia_id  CHAR(36),
+    ref_nota_id     CHAR(36),
+    ref_grupo_id    CHAR(36),
+    descripcion     TEXT,
+    created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (subido_por) REFERENCES usuarios(id),
+    INDEX idx_archivos_tipo (tipo)
+);
+
+-- â”€â”€ Tareas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE tareas (
+    id            CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    docente_id    CHAR(36)     NOT NULL,
+    materia_id    CHAR(36)     NOT NULL,
+    grupo_id      CHAR(36)     NOT NULL,
+    periodo_id    CHAR(36)     NOT NULL,
+    titulo        VARCHAR(200) NOT NULL,
+    descripcion   TEXT,
+    fecha_asig    DATE         NOT NULL DEFAULT (CURRENT_DATE),
+    fecha_entrega DATE         NOT NULL,
+    valor_max     DECIMAL(5,2) DEFAULT 10.00,
+    created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (docente_id)  REFERENCES usuarios(id),
+    FOREIGN KEY (materia_id)  REFERENCES materias(id) ON DELETE CASCADE,
+    FOREIGN KEY (grupo_id)    REFERENCES grupos(id)   ON DELETE CASCADE,
+    FOREIGN KEY (periodo_id)  REFERENCES periodos_academicos(id)
+);
+
+-- â”€â”€ Entregas de tareas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE entregas_tareas (
+    id            CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    tarea_id      CHAR(36)     NOT NULL,
+    estudiante_id CHAR(36)     NOT NULL,
+    archivo_id    CHAR(36),
+    comentario    TEXT,
+    estado        ENUM('pendiente','entregada','tarde','calificada') NOT NULL DEFAULT 'pendiente',
+    calificacion  DECIMAL(5,2),
+    feedback_doc  TEXT,
+    fecha_entrega DATETIME,
+    created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (tarea_id)      REFERENCES tareas(id)   ON DELETE CASCADE,
+    FOREIGN KEY (estudiante_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+    UNIQUE KEY uq_entrega (tarea_id, estudiante_id)
+);
+
+-- â”€â”€ Comunicados â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE comunicados (
+    id             CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    autor_id       CHAR(36)     NOT NULL,
+    institucion_id CHAR(36)     NOT NULL,
+    titulo         VARCHAR(200) NOT NULL,
+    cuerpo         TEXT         NOT NULL,
+    tipo           VARCHAR(50)  DEFAULT 'general',
+    fecha_inicio   DATE         NOT NULL DEFAULT (CURRENT_DATE),
+    fecha_fin      DATE,
+    para_rol       ENUM('superadmin','admin','docente','estudiante','acudiente'),
+    para_grado_id  CHAR(36),
+    para_grupo_id  CHAR(36),
+    archivo_id     CHAR(36),
+    publicado      BOOLEAN      NOT NULL DEFAULT FALSE,
+    created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (autor_id)       REFERENCES usuarios(id),
+    FOREIGN KEY (institucion_id) REFERENCES instituciones(id) ON DELETE CASCADE,
+    INDEX idx_comunicados_fecha (fecha_inicio)
+);
+
+-- â”€â”€ Horarios â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE horarios (
+    id          CHAR(36)    PRIMARY KEY DEFAULT (UUID()),
+    grupo_id    CHAR(36)    NOT NULL,
+    materia_id  CHAR(36)    NOT NULL,
+    docente_id  CHAR(36)    NOT NULL,
+    dia_semana  SMALLINT    NOT NULL,
+    hora_inicio TIME        NOT NULL,
+    hora_fin    TIME        NOT NULL,
+    aula        VARCHAR(50),
+    periodo_id  CHAR(36)    NOT NULL,
+    FOREIGN KEY (grupo_id)   REFERENCES grupos(id)              ON DELETE CASCADE,
+    FOREIGN KEY (materia_id) REFERENCES materias(id)            ON DELETE CASCADE,
+    FOREIGN KEY (docente_id) REFERENCES usuarios(id),
+    FOREIGN KEY (periodo_id) REFERENCES periodos_academicos(id),
+    UNIQUE KEY uq_horario (grupo_id, dia_semana, hora_inicio, periodo_id),
+    CONSTRAINT chk_hora CHECK (hora_fin > hora_inicio),
+    CONSTRAINT chk_dia  CHECK (dia_semana BETWEEN 1 AND 7)
+);
+
+-- â”€â”€ Vista: resumen de notas por perÃ­odo â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE VIEW resumen_notas_periodo AS
+SELECT
+    n.estudiante_id,
+    CONCAT(u.nombres, ' ', u.apellidos) AS estudiante,
+    n.materia_id,
+    m.nombre                             AS materia,
+    n.periodo_id,
+    p.nombre                             AS periodo,
+    ROUND(
+        SUM(n.valor * n.peso_pct / n.valor_max) / NULLIF(SUM(n.peso_pct), 0) * 5,
+    2)                                   AS promedio_ponderado,
+    COUNT(n.id)                          AS total_evaluaciones
+FROM notas n
+JOIN usuarios u ON u.id = n.estudiante_id
+JOIN materias m ON m.id = n.materia_id
+JOIN periodos_academicos p ON p.id = n.periodo_id
+GROUP BY n.estudiante_id, u.nombres, u.apellidos,
+         n.materia_id, m.nombre, n.periodo_id, p.nombre;
+
+
+###FILE:02_sia_v2.sql
+-- ============================================================
+--  SIA v2 â€” Tablas adicionales MySQL
+--  Ejecutar DESPUÃ‰S de 01_sia_base.sql
+-- ============================================================
+
+USE sia_db;
+
+-- â”€â”€ Solicitudes de instituciones â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE solicitudes_instituciones (
+    id              CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    nombre          VARCHAR(200) NOT NULL,
+    codigo_dane     VARCHAR(12)  NOT NULL,
+    email           VARCHAR(150) NOT NULL,
+    telefono        VARCHAR(20),
+    municipio       VARCHAR(100),
+    departamento    VARCHAR(100),
+    admin_nombre    VARCHAR(150) NOT NULL,
+    admin_email     VARCHAR(150) NOT NULL,
+    admin_password  TEXT         NOT NULL,
+    estado          ENUM('pendiente','aprobada','rechazada') NOT NULL DEFAULT 'pendiente',
+    motivo_rechazo  TEXT,
+    revisado_por    CHAR(36),
+    revisado_at     DATETIME,
+    created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (revisado_por) REFERENCES usuarios(id)
+);
+
+-- â”€â”€ Solicitudes de docentes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE solicitudes_docentes (
+    id               CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    institucion_id   CHAR(36)     NOT NULL,
+    nombres          VARCHAR(100) NOT NULL,
+    apellidos        VARCHAR(100) NOT NULL,
+    tipo_documento   VARCHAR(10)  NOT NULL DEFAULT 'CC',
+    numero_documento VARCHAR(20)  NOT NULL,
+    email            VARCHAR(150) NOT NULL,
+    telefono         VARCHAR(20),
+    password_hash    TEXT         NOT NULL,
+    estado           ENUM('pendiente','aprobada','rechazada') NOT NULL DEFAULT 'pendiente',
+    motivo_rechazo   TEXT,
+    revisado_por     CHAR(36),
+    revisado_at      DATETIME,
+    created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (institucion_id) REFERENCES instituciones(id) ON DELETE CASCADE,
+    FOREIGN KEY (revisado_por)   REFERENCES usuarios(id),
+    UNIQUE KEY uq_solicitud_docente (institucion_id, email)
+);
+
+-- â”€â”€ Notificaciones internas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE notificaciones (
+    id           CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    destinatario CHAR(36)     NOT NULL,
+    tipo         ENUM('solicitud_institucion','solicitud_docente','aprobacion','rechazo','comunicado','nota_publicada','tarea_asignada','entrega_calificada') NOT NULL,
+    titulo       VARCHAR(200) NOT NULL,
+    mensaje      TEXT         NOT NULL,
+    leida        BOOLEAN      NOT NULL DEFAULT FALSE,
+    ref_id       CHAR(36),
+    ref_tabla    VARCHAR(60),
+    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (destinatario) REFERENCES usuarios(id) ON DELETE CASCADE,
+    INDEX idx_notif_destinatario (destinatario, leida)
+);
+
+
+###FILE:03_sesiones_clase.sql
+-- ============================================================
+--  SIA v3 â€” Sesiones de clase (videollamadas por materia)
+--  Ejecutar DESPUÃ‰S de 01_sia_base.sql y 02_sia_v2.sql
+-- ============================================================
+
+USE sia_db;
+
+-- â”€â”€ Sesiones de clase (llamada activa por docente_materia) â”€â”€â”€â”€
+CREATE TABLE sesiones_clase (
+    id                  CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    docente_materia_id  CHAR(36)     NOT NULL,
+    estado              ENUM('activa','finalizada') NOT NULL DEFAULT 'activa',
+    sala_jitsi          VARCHAR(150) NOT NULL,
+    iniciada_por        CHAR(36)     NOT NULL,
+    iniciada_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finalizada_at       DATETIME,
+    FOREIGN KEY (docente_materia_id) REFERENCES docentes_materias(id) ON DELETE CASCADE,
+    FOREIGN KEY (iniciada_por)       REFERENCES usuarios(id),
+    INDEX idx_sesion_docmat_estado (docente_materia_id, estado)
+);
+
+-- RestricciÃ³n a nivel de aplicaciÃ³n (MySQL no soporta Ã­ndice Ãºnico parcial):
+-- el backend SIEMPRE debe verificar que no exista otra fila con
+-- (docente_materia_id, estado='activa') antes de insertar una nueva.
+
+-- â”€â”€ Log de trazos del pizarrÃ³n (opcional, para reconstruir sesiÃ³n) â”€
+-- Se usa solo si se decide persistir el pizarrÃ³n; si no, los trazos
+-- viven solo en memoria durante la sesiÃ³n de socket.io.
+CREATE TABLE pizarron_trazos (
+    id                  CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    sesion_clase_id     CHAR(36)     NOT NULL,
+    docente_id          CHAR(36)     NOT NULL,
+    datos_trazo         JSON         NOT NULL,
+    created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (sesion_clase_id) REFERENCES sesiones_clase(id) ON DELETE CASCADE,
+    FOREIGN KEY (docente_id)      REFERENCES usuarios(id)
+);
+
+
+###FILE:04_logs_errores.sql
+-- ============================================================
+--  SIA â€” logs_errores (Fase 1 del mÃ³dulo de diagnÃ³stico)
+--  Ejecutar DESPUÃ‰S de 01_sia_base.sql, 02_sia_v2.sql y
+--  03_sesiones_clase.sql
+-- ============================================================
+
+USE sia_db;
+
+CREATE TABLE logs_errores (
+    id              CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    timestamp       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    modulo          VARCHAR(50)  NOT NULL,
+    tipo_error      VARCHAR(80)  NOT NULL,
+    mensaje         TEXT         NOT NULL,
+    stack           TEXT,
+    metodo_http     VARCHAR(10),
+    ruta            VARCHAR(200),
+    status_code     SMALLINT,
+    usuario_id      CHAR(36),
+    institucion_id  CHAR(36),
+    resuelto        BOOLEAN      NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (usuario_id)     REFERENCES usuarios(id)      ON DELETE SET NULL,
+    FOREIGN KEY (institucion_id) REFERENCES instituciones(id) ON DELETE SET NULL,
+    INDEX idx_logerr_timestamp (timestamp),
+    INDEX idx_logerr_modulo    (modulo),
+    INDEX idx_logerr_resuelto  (resuelto)
+);
+
+
+###FILE:05_publicaciones_globales.sql
+-- ============================================================
+--  05_publicaciones_globales.sql
+--  Permite que el superadministrador publique comunicados
+--  globales (visibles para TODAS las instituciones), sin
+--  necesidad de asociarlos a una instituciÃ³n especÃ­fica.
+-- ============================================================
+
+ALTER TABLE comunicados
+  MODIFY COLUMN institucion_id CHAR(36) NULL;
+
+
+###FILE:06_configuracion_sistema.sql
+-- ============================================================
+--  06_configuracion_sistema.sql
+--  Tabla singleton para la configuraciÃ³n general de la
+--  plataforma (nombre visible, logo). Es independiente de la
+--  tabla `configuracion`, que es por instituciÃ³n.
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS configuracion_sistema (
+    id                CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    nombre_plataforma VARCHAR(100) NOT NULL DEFAULT 'SIA',
+    logo_url          TEXT,
+    actualizado_por   CHAR(36),
+    updated_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (actualizado_por) REFERENCES usuarios(id)
+);
+
+-- Fila Ãºnica inicial (singleton)
+INSERT INTO configuracion_sistema (nombre_plataforma)
+SELECT 'SIA' WHERE NOT EXISTS (SELECT 1 FROM configuracion_sistema);
+
+
+###FILE:07_director_curso.sql
+-- ============================================================
+--  07_director_curso.sql
+--  Agrega el concepto de "director de curso": un docente
+--  responsable de un grupo, con permiso para matricular
+--  estudiantes en ese grupo y consultar su informaciÃ³n acadÃ©mica.
+--
+--  CÃ³mo ejecutarlo (igual que los otros archivos de /database):
+--  MySQL Workbench â†’ File â†’ Open SQL Script â†’ este archivo
+--  â†’ Ctrl+Shift+Enter
+-- ============================================================
+
+USE sia_db;
+
+ALTER TABLE grupos
+    ADD COLUMN director_id CHAR(36) NULL AFTER grado_id,
+    ADD CONSTRAINT fk_grupo_director
+        FOREIGN KEY (director_id) REFERENCES usuarios(id) ON DELETE SET NULL,
+    ADD INDEX idx_grupo_director (director_id);
+
+
+###FILE:08_fondos_personalizados.sql
+-- ============================================================
+--  08_fondos_personalizados.sql
+--  Permite que los usuarios suban su propio fondo de pantalla
+--  personalizado (visible junto a los 6 fondos predefinidos en
+--  el selector de "Elige tu fondo").
+--
+--  CÃ³mo ejecutarlo (igual que los otros archivos de /database):
+--  MySQL Workbench â†’ File â†’ Open SQL Script â†’ este archivo
+--  â†’ Ctrl+Shift+Enter
+-- ============================================================
+
+USE sia_db;
+
+ALTER TABLE archivos
+    MODIFY COLUMN tipo ENUM(
+        'recurso_clase',
+        'tarea_entregada',
+        'foto_perfil',
+        'logo_institucion',
+        'comunicado',
+        'fondo_personalizado',
+        'otro'
+    ) NOT NULL DEFAULT 'otro';
+
+
+###FILE:10_matriculacion_codigo.sql
+-- ============================================================
+--  10_matriculacion_codigo.sql
+--  CÃ³digo de grupo: el director de curso (o admin) genera un
+--  cÃ³digo corto que los estudiantes usan para auto-matricularse
+--  en su grupo, sin pasar por el flujo manual de admin.
+--
+--  CÃ³mo ejecutarlo (igual que los otros archivos de /database):
+--  MySQL Workbench â†’ File â†’ Open SQL Script â†’ este archivo
+--  â†’ Ctrl+Shift+Enter
+-- ============================================================
+
+USE sia_db;
+
+ALTER TABLE grupos
+    ADD COLUMN codigo_matricula CHAR(8) NULL UNIQUE AFTER director_id,
+    ADD COLUMN codigo_activo    BOOLEAN NOT NULL DEFAULT TRUE AFTER codigo_matricula;
+
+
+###FILE:12_intentos_fallidos_login.sql
+-- ============================================================
+-- 12_intentos_fallidos_login.sql
+-- Bloqueo temporal por intentos fallidos de inicio de sesiÃ³n.
+-- Aplica a TODOS los roles (superadmin, admin, docente,
+-- estudiante, acudiente) porque viven en la misma tabla `usuarios`.
+-- ============================================================
+
+ALTER TABLE usuarios
+  ADD COLUMN intentos_fallidos INT NOT NULL DEFAULT 0,
+  ADD COLUMN bloqueado_hasta   DATETIME NULL;
+
+
+###FILE:13_matriculacion_por_codigo.sql
+-- ============================================================
+--  13_matriculacion_por_codigo.sql
+--  Completa el flujo de auto-matrÃ­cula por cÃ³digo de clase:
+--
+--  1) matriculas.codigo_confirmado
+--     Guarda con quÃ© cÃ³digo (versiÃ³n) se creÃ³/revalidÃ³ la
+--     matrÃ­cula. Si mÃ¡s adelante el director regenera el
+--     cÃ³digo del grupo, este valor deja de coincidir con
+--     grupos.codigo_matricula y el frontend le pide al
+--     estudiante que vuelva a digitar el cÃ³digo nuevo
+--     ("revalidar"). No afecta notas/asistencia/historial:
+--     solo es una bandera de verificaciÃ³n.
+--
+--  2) matriculas_bloqueadas
+--     Cuando el director/admin elimina a un estudiante por
+--     datos mal registrados, esos mismos datos (documento +
+--     nombre completo) quedan bloqueados para ese curso
+--     especÃ­fico, para que no se puedan volver a usar en el
+--     formulario de "Unirme con cÃ³digo de clase".
+--
+--  CÃ³mo ejecutarlo (igual que los otros archivos de /database):
+--  MySQL Workbench â†’ File â†’ Open SQL Script â†’ este archivo
+--  â†’ Ctrl+Shift+Enter
+-- ============================================================
+
+USE sia_db;
+
+ALTER TABLE matriculas
+    ADD COLUMN codigo_confirmado CHAR(8) NULL AFTER anio_lectivo;
+
+CREATE TABLE matriculas_bloqueadas (
+    id                CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    grupo_id          CHAR(36)     NOT NULL,
+    tipo_documento    VARCHAR(10)  NOT NULL,
+    numero_documento  VARCHAR(20)  NOT NULL,
+    nombres           VARCHAR(100) NOT NULL,
+    apellidos         VARCHAR(100) NOT NULL,
+    motivo            TEXT,
+    bloqueado_por     CHAR(36)     NOT NULL,
+    created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (grupo_id)      REFERENCES grupos(id)   ON DELETE CASCADE,
+    FOREIGN KEY (bloqueado_por) REFERENCES usuarios(id),
+    INDEX idx_bloqueo_lookup (grupo_id, tipo_documento, numero_documento)
+);
+
+
+###FILE:14_materias_por_curso.sql
+-- =====================================================================
+-- 14_materias_por_curso.sql
+-- Liga `materias` a un grupo (curso) especÃ­fico en vez de solo al grado.
+-- "MatemÃ¡ticas" en 501 y "MatemÃ¡ticas" en 502 pasan a ser materias
+-- distintas. `grado_id` se conserva intacto (no se toca su FK
+-- `materias_ibfk_2`) para no arriesgar nada sobre una restricciÃ³n ya
+-- existente; sigue sirviendo para filtrar/reportar por grado.
+-- =====================================================================
+
+START TRANSACTION;
+
+-- 1) Nueva columna, nullable por ahora: hay materias existentes que no
+--    se pueden asignar a un grupo sin ambigÃ¼edad (ver paso 2), asÃ­ que
+--    no puede ser NOT NULL todavÃ­a.
+ALTER TABLE `materias`
+  ADD COLUMN `grupo_id` char(36) DEFAULT NULL AFTER `grado_id`;
+
+-- 2) Backfill automÃ¡tico SOLO para los casos sin ambigÃ¼edad: si el
+--    grado de la materia tiene un Ãºnico grupo, se asigna directo. Si el
+--    grado tiene mÃ¡s de un grupo, la materia queda en NULL a propÃ³sito
+--    (no hay forma de adivinar a cuÃ¡l de los grupos pertenecÃ­a) y hay
+--    que asignarla a mano desde la pantalla de Materias.
+UPDATE `materias` m
+JOIN (
+  SELECT `grado_id`, MIN(`id`) AS `unico_grupo_id`
+  FROM `grupos`
+  GROUP BY `grado_id`
+  HAVING COUNT(*) = 1
+) g ON g.`grado_id` = m.`grado_id`
+SET m.`grupo_id` = g.`unico_grupo_id`
+WHERE m.`grupo_id` IS NULL;
+
+-- 3) Cambia la restricciÃ³n Ãºnica de (area_id, grado_id, nombre) a
+--    (area_id, grupo_id, nombre). OJO CON EL ORDEN: `uq_materia` era el
+--    Ãºnico Ã­ndice que respaldaba la FK `materias_ibfk_1` (area_id â†’
+--    areas), porque area_id es su primera columna (grado_id sÃ­ tenÃ­a
+--    Ã­ndice propio aparte, area_id no). Por eso el nuevo Ã­ndice se crea
+--    ANTES de borrar el viejo â€” si no, MySQL tira el error 1553 porque
+--    area_id se queda sin ningÃºn Ã­ndice que la respalde.
+ALTER TABLE `materias`
+  ADD UNIQUE KEY `uq_materia_grupo` (`area_id`, `grupo_id`, `nombre`);
+
+ALTER TABLE `materias`
+  DROP KEY `uq_materia`;
+
+-- 4) FK explÃ­cita hacia grupos, con nombre propio (para no repetir el
+--    problema de quedar con un nombre autogenerado desconocido).
+ALTER TABLE `materias`
+  ADD CONSTRAINT `fk_materias_grupo`
+    FOREIGN KEY (`grupo_id`) REFERENCES `grupos` (`id`)
+    ON DELETE CASCADE;
+
+COMMIT;
+
+-- =====================================================================
+-- VerificaciÃ³n manual despuÃ©s de correr esto: cualquier fila que salga
+-- aquÃ­ quedÃ³ sin grupo asignado (grado con mÃ¡s de un grupo, ambiguo) y
+-- hay que arreglarla a mano desde la pantalla de Materias antes de que
+-- el backend de la secciÃ³n 2 la use.
+-- =====================================================================
+SELECT id, area_id, grado_id, nombre
+FROM materias
+WHERE grupo_id IS NULL;
+
+
+###FILE:15_plan_evaluacion.sql
+-- =====================================================================
+-- 15_plan_evaluacion.sql
+-- Plan de evaluaciÃ³n por materia y periodo (actividades con % de peso),
+-- y el enlace de cada nota a la actividad del plan que la generÃ³.
+--
+-- Requiere que `materias.grupo_id` ya exista (migraciÃ³n 14). Si no la
+-- corriste todavÃ­a, corre esa primero.
+-- =====================================================================
+
+START TRANSACTION;
+
+-- 1) Tabla del plan: quÃ© actividades se van a evaluar en una materia,
+--    en un periodo puntual, y cuÃ¡nto vale cada una.
+CREATE TABLE `plan_evaluacion_items` (
+  `id` char(36) NOT NULL DEFAULT uuid(),
+  `materia_id` char(36) NOT NULL,
+  `periodo_id` char(36) NOT NULL,
+  `nombre` varchar(150) NOT NULL,
+  `peso_pct` decimal(5,2) NOT NULL,
+  `orden` smallint(6) NOT NULL DEFAULT 0,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_plan_materia` (`materia_id`),
+  KEY `idx_plan_periodo` (`periodo_id`),
+  CONSTRAINT `chk_plan_peso_pct` CHECK (`peso_pct` > 0 AND `peso_pct` <= 100)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE `plan_evaluacion_items`
+  ADD CONSTRAINT `fk_plan_items_materia`
+    FOREIGN KEY (`materia_id`) REFERENCES `materias` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_plan_items_periodo`
+    FOREIGN KEY (`periodo_id`) REFERENCES `periodos_academicos` (`id`);
+    -- Sin ON DELETE CASCADE a propÃ³sito: mismo criterio ya usado con
+    -- periodos y notas (secciÃ³n 3 del ROADMAP) â€” un periodo con datos
+    -- cargados adentro no se puede borrar, solo editar sus fechas.
+
+-- 2) Liga cada nota a la actividad del plan que la generÃ³. Nullable:
+--    las notas creadas por el flujo manual viejo (POST /api/notas, sin
+--    pasar por un plan) siguen existiendo tal cual, con plan_item_id
+--    en NULL, sin que esto las afecte.
+ALTER TABLE `notas`
+  ADD COLUMN `plan_item_id` char(36) DEFAULT NULL AFTER `materia_id`;
+
+ALTER TABLE `notas`
+  ADD CONSTRAINT `fk_notas_plan_item`
+    FOREIGN KEY (`plan_item_id`) REFERENCES `plan_evaluacion_items` (`id`)
+    ON DELETE SET NULL;
+
+-- 3) Ãšnico (plan_item_id, estudiante_id): permite guardar cada celda de
+--    la hoja de calificaciÃ³n con un solo INSERT ... ON DUPLICATE KEY
+--    UPDATE. Como MySQL/MariaDB trata cada NULL como distinto en un
+--    Ã­ndice Ãºnico, esto no afecta a las notas viejas (todas con
+--    plan_item_id = NULL conviven sin conflicto).
+ALTER TABLE `notas`
+  ADD UNIQUE KEY `uq_notas_plan_estudiante` (`plan_item_id`, `estudiante_id`);
+
+COMMIT;
+
+
+###FILE:16_boletines.sql
+-- =====================================================================
+-- 16_boletines.sql
+-- Historial de boletines generados (uno por estudiante, guarda copia
+-- cada vez que se genera â€” no se sobreescribe). El PDF en sÃ­ se guarda
+-- como un `archivos` mÃ¡s, reusando el mismo patrÃ³n que ya tienes para
+-- fotos de perfil / logos / recursos de clase.
+--
+-- Requiere: 14_materias_por_curso.sql y 15_plan_evaluacion.sql ya
+-- aplicadas.
+-- =====================================================================
+
+START TRANSACTION;
+
+-- 1) Nuevo tipo de archivo, para que un boletÃ­n se pueda distinguir del
+--    resto en `archivos.tipo` (filtros, limpieza, etc.).
+ALTER TABLE `archivos`
+  MODIFY COLUMN `tipo` enum(
+    'recurso_clase','tarea_entregada','foto_perfil','logo_institucion',
+    'comunicado','fondo_personalizado','boletin','otro'
+  ) NOT NULL DEFAULT 'otro';
+
+-- 2) Historial de boletines. Cada fila = una generaciÃ³n puntual (si se
+--    regenera el boletÃ­n de un estudiante, se inserta una fila nueva,
+--    no se pisa la anterior â€” asÃ­ queda el historial completo).
+CREATE TABLE `boletines` (
+  `id` char(36) NOT NULL DEFAULT uuid(),
+  `estudiante_id` char(36) NOT NULL,
+  `grupo_id` char(36) NOT NULL,
+  `periodo_id` char(36) NOT NULL,
+  `generado_por` char(36) NOT NULL,
+  `archivo_id` char(36) NOT NULL,
+  `observaciones` text DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_boletin_estudiante` (`estudiante_id`),
+  KEY `idx_boletin_periodo` (`periodo_id`),
+  KEY `idx_boletin_grupo` (`grupo_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE `boletines`
+  ADD CONSTRAINT `fk_boletines_estudiante`
+    FOREIGN KEY (`estudiante_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_boletines_grupo`
+    FOREIGN KEY (`grupo_id`) REFERENCES `grupos` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_boletines_periodo`
+    FOREIGN KEY (`periodo_id`) REFERENCES `periodos_academicos` (`id`),
+    -- Sin CASCADE, mismo criterio que notas y plan_evaluacion_items.
+  ADD CONSTRAINT `fk_boletines_generado_por`
+    FOREIGN KEY (`generado_por`) REFERENCES `usuarios` (`id`),
+  ADD CONSTRAINT `fk_boletines_archivo`
+    FOREIGN KEY (`archivo_id`) REFERENCES `archivos` (`id`) ON DELETE CASCADE;
+
+COMMIT;
+
+
+###FILE:17_calendario_eventos.sql
+-- =====================================================================
+-- 17_calendario_eventos.sql
+-- Calendario anual + eventos + cierre de periodo (secciÃ³n 7 del
+-- ROADMAP). Decisiones confirmadas por el usuario (2026-08-19):
+--   - Estilo de calendario: hÃ­brido mini-calendario + detalle del dÃ­a
+--     (frontend/calendario.html) â€” no afecta el schema, solo el diseÃ±o.
+--   - Cierre de periodo: el admin lo agrega A MANO como un evento
+--     aparte (tipo='cierre_periodo'); NO se deriva automÃ¡ticamente de
+--     periodos_academicos.fecha_fin. periodo_id es opcional, solo para
+--     poder referenciar visualmente a cuÃ¡l periodo pertenece ese cierre
+--     si el admin lo quiere ligar (no crea el evento por sÃ­ solo).
+--   - QuiÃ©n puede crear eventos: admin/superadmin (cualquier evento de
+--     su instituciÃ³n, general o por curso) + docente director de curso
+--     (solo eventos de SU curso puntual, grupo_id = el que dirige).
+--     Se valida en el controller (src/controllers/calendario.controller.js),
+--     igual que el patrÃ³n ya usado en resumen.controller.js para
+--     "director de curso" (grupos.director_id).
+-- =====================================================================
+
+USE sia_db;
+
+CREATE TABLE calendario_eventos (
+    id             CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    institucion_id CHAR(36)     NOT NULL,
+    -- NULL = evento de todo el colegio (solo admin/superadmin lo crea).
+    -- Con valor = evento visible solo para ese curso puntual (admin o
+    -- el docente director de ese grupo).
+    grupo_id       CHAR(36)     NULL,
+    -- Solo para tipo='cierre_periodo', referencia opcional e informativa
+    -- al periodo que se estÃ¡ cerrando (no genera el evento automÃ¡tico).
+    periodo_id     CHAR(36)     NULL,
+    creado_por     CHAR(36)     NOT NULL,
+    titulo         VARCHAR(150) NOT NULL,
+    descripcion    TEXT,
+    fecha          DATE         NOT NULL,
+    tipo           ENUM('general','cierre_periodo','otro') NOT NULL DEFAULT 'general',
+    color_hex      VARCHAR(7)   DEFAULT NULL,
+    created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (institucion_id) REFERENCES instituciones(id)        ON DELETE CASCADE,
+    FOREIGN KEY (grupo_id)       REFERENCES grupos(id)               ON DELETE CASCADE,
+    FOREIGN KEY (periodo_id)     REFERENCES periodos_academicos(id)  ON DELETE SET NULL,
+    FOREIGN KEY (creado_por)     REFERENCES usuarios(id)             ON DELETE CASCADE,
+    INDEX idx_calendario_institucion (institucion_id),
+    INDEX idx_calendario_grupo (grupo_id),
+    INDEX idx_calendario_fecha (fecha)
+);
+
+
+###FILE:18_usuarios_prueba.sql
+-- ============================================================
+--  18_usuarios_prueba.sql
+--  Cuentas de prueba FIJAS (una por rol) para no tener que crear
+--  roles sueltos cada vez que se quiere probar el sistema.
+--
+--  Con estas cuentas se cubren TODOS los roles del sistema:
+--    superadmin Â· admin Â· docente (x2) Â· estudiante (x2) Â· acudiente (x2)
+--
+--  CÃ³mo ejecutarlo (igual que los otros archivos de /database):
+--  MySQL Workbench â†’ File â†’ Open SQL Script â†’ este archivo
+--  â†’ Ctrl+Shift+Enter. Debe correrse DESPUÃ‰S de las migraciones
+--  01 a 17 (depende de las tablas que esas crean).
+--
+--  Idempotente: usa INSERT IGNORE, asÃ­ que se puede repetir sin
+--  duplicar. Si un correo/documento ya existÃ­a (p. ej. un estudiante
+--  que se registrÃ³ antes con ese documento), la cuenta de prueba
+--  NO se sobrescribe: se conserva la existente. Revisa el SELECT
+--  del final para confirmar que las 8 cuentas quedaron con los
+--  emails de prueba.
+--
+--  ContraseÃ±as (documentadas tambiÃ©n en README.md, secciÃ³n 2.1):
+--    Admin2025!      â†’ superadmin   (ya existe desde la migraciÃ³n 01;
+--                      aquÃ­ solo se incluye como salvaguarda)
+--    Admin2026!      â†’ admin
+--    Docente2026!    â†’ 2 docentes
+--    Estudiante2026! â†’ 2 estudiantes
+--    Acudiente2026!  â†’ 2 acudientes
+--  Los hashes de abajo fueron verificados 2026-08-28 con
+--  bcrypt.compare(contraseÃ±a, hash) => true.
+-- ============================================================
+
+USE sia_db;
+SET NAMES utf8mb4;
+
+-- â”€â”€ InstituciÃ³n de prueba â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+INSERT IGNORE INTO instituciones
+    (id,                                     nombre,                  nit,        codigo_dane, direccion,          municipio, departamento, telefono,     email_institucional, activa)
+VALUES
+    ('11111111-1111-4111-8111-111111111101', 'InstituciÃ³n de Prueba SIA', '900000001', '90000000001', 'Calle 1 # 1-1', 'MedellÃ­n', 'Antioquia', '3001111111', 'institucion.prueba@sia.edu.co', TRUE);
+
+-- â”€â”€ ConfiguraciÃ³n por defecto de esa instituciÃ³n â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+INSERT IGNORE INTO configuracion
+    (id,                                     institucion_id,                                  nota_minima, nota_maxima, nota_aprobatoria, num_periodos, tipo_periodo)
+VALUES
+    ('11111111-1111-4111-8111-111111111102', '11111111-1111-4111-8111-111111111101', 1.0, 5.0, 3.0, 4, 'bimestre');
+
+-- â”€â”€ Grado y curso donde quedan matriculados los estudiantes â”€â”€â”€
+INSERT IGNORE INTO grados
+    (id,                                     institucion_id,                                  nombre,  nivel,        orden)
+VALUES
+    ('11111111-1111-4111-8111-111111111103', '11111111-1111-4111-8111-111111111101', 'DÃ©cimo', 'Bachillerato', 10);
+
+INSERT IGNORE INTO grupos
+    (id,                                     grado_id,                                   nombre, capacidad_max, activo)
+VALUES
+    ('11111111-1111-4111-8111-111111111104', '11111111-1111-4111-8111-111111111103', '1001', 35, TRUE);
+
+-- â”€â”€ Usuarios de prueba â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+-- El superadmin es global (institucion_id NULL). Todos los demÃ¡s
+-- pertenecen a la InstituciÃ³n de Prueba SIA.
+INSERT IGNORE INTO usuarios
+    (id,                                     institucion_id,                                  rol,          nombres,               apellidos,        tipo_documento, numero_documento, email,                  telefono,     password_hash,                                                   activo)
+VALUES
+    ('11111111-1111-4111-8111-111111111111', NULL,                                          'superadmin', 'Oscar AndrÃ©s',        'Navarro Ochoa', 'CC',            '1000000001',      'admin@sia.edu.co',      NULL,          '$2b$10$PJmOVs.qfVp926QlFd0hCekp5otU6qOjX11q1OKYVMNfqK.Z7WniK', TRUE), -- Admin2025!
+    ('11111111-1111-4111-8111-111111111201', '11111111-1111-4111-8111-111111111101', 'admin',      'Administrador',       'Sistema',        'CC',            '1000000002',      'administrador@sia.edu.co', '3001111112', '$2b$10$8EHjkUpqe9DiM3P8E68LUOWWbdcvsU4ky.2Xo.LqemkbV3fY8zV0K', TRUE), -- Admin2026!
+    ('11111111-1111-4111-8111-111111111202', '11111111-1111-4111-8111-111111111101', 'docente',    'Carlos AndrÃ©s',       'RamÃ­rez DÃ­az',   'CC',            '2000000001',      'docente1@sia.edu.co',      '3001111121', '$2b$10$FVMXzN6AD0pKq9Ri5.Nia.DLUdmRNgfHBOxrslPW9gneWERZKMsqa', TRUE), -- Docente2026!
+    ('11111111-1111-4111-8111-111111111203', '11111111-1111-4111-8111-111111111101', 'docente',    'Laura Marcela',       'GÃ³mez PÃ©rez',    'CC',            '2000000002',      'docente2@sia.edu.co',      '3001111122', '$2b$10$FVMXzN6AD0pKq9Ri5.Nia.DLUdmRNgfHBOxrslPW9gneWERZKMsqa', TRUE), -- Docente2026!
+    ('11111111-1111-4111-8111-111111111301', '11111111-1111-4111-8111-111111111101', 'estudiante', 'SebastiÃ¡n',           'Torres Mora',    'CC',            '3000000001',      'estudiante1@sia.edu.co',   '3001111131', '$2b$10$3UDl8b1f/UbQO12BYb1ZLu11OJh/0rCacfbVlIkHYV4E2tAF6N.aq', TRUE), -- Estudiante2026!
+    ('11111111-1111-4111-8111-111111111302', '11111111-1111-4111-8111-111111111101', 'estudiante', 'Valentina',           'LÃ³pez CÃ¡rdenas', 'CC',            '3000000002',      'estudiante2@sia.edu.co',   '3001111132', '$2b$10$3UDl8b1f/UbQO12BYb1ZLu11OJh/0rCacfbVlIkHYV4E2tAF6N.aq', TRUE), -- Estudiante2026!
+    ('11111111-1111-4111-8111-111111111401', '11111111-1111-4111-8111-111111111101', 'acudiente',  'Jorge IvÃ¡n',          'Torres Arias',   'CC',            '4000000001',      'acudiente1@sia.edu.co',    '3001111141', '$2b$10$UhUtrWDq.7EYqeJxF5Jcs.PqbvqvfFotZ5iKZiaAQ7RNf40Wapida', TRUE), -- Acudiente2026!
+    ('11111111-1111-4111-8111-111111111402', '11111111-1111-4111-8111-111111111101', 'acudiente',  'MarÃ­a Fernanda',      'CÃ¡rdenas Mora',  'CC',            '4000000002',      'acudiente2@sia.edu.co',    '3001111142', '$2b$10$UhUtrWDq.7EYqeJxF5Jcs.PqbvqvfFotZ5iKZiaAQ7RNf40Wapida', TRUE); -- Acudiente2026!
+
+-- â”€â”€ Los dos estudiantes quedan con curso activo (1001, 2026) â”€â”€
+-- codigo_confirmado en NULL: para un registro sembrado a mano no se
+-- le pide revalidar cÃ³digo (la lÃ³gica solo lo exige cuando el campo
+-- tiene un valor distinto al cÃ³digo actual del grupo â€” ver
+-- matriculas.controller.js, obtenerPorEstudiante).
+INSERT IGNORE INTO matriculas
+    (id,                                     estudiante_id,                                  grupo_id,                                   anio_lectivo, fecha_ingreso, estado)
+VALUES
+    ('11111111-1111-4111-8111-111111111501', '11111111-1111-4111-8111-111111111301', '11111111-1111-4111-8111-111111111104', 2026, CURDATE(), 'activa'),
+    ('11111111-1111-4111-8111-111111111502', '11111111-1111-4111-8111-111111111302', '11111111-1111-4111-8111-111111111104', 2026, CURDATE(), 'activa');
+
+-- â”€â”€ VÃ­nculo acudiente â†” estudiante (sin esto no verÃ­an a su acudido) â”€â”€
+INSERT IGNORE INTO acudientes_estudiantes
+    (acudiente_id,                                   estudiante_id,                                   parentesco, es_principal)
+VALUES
+    ('11111111-1111-4111-8111-111111111401', '11111111-1111-4111-8111-111111111301', 'Padre', TRUE),
+    ('11111111-1111-4111-8111-111111111402', '11111111-1111-4111-8111-111111111302', 'Madre', TRUE);
+
+-- â”€â”€ VerificaciÃ³n rÃ¡pida (seleccionar y ejecutar para revisar) â”€â”€
+-- SELECT email, rol, institucion_id, activo
+-- FROM usuarios
+-- WHERE email IN (
+--   'admin@sia.edu.co', 'administrador@sia.edu.co',
+--   'docente1@sia.edu.co', 'docente2@sia.edu.co',
+--   'estudiante1@sia.edu.co', 'estudiante2@sia.edu.co',
+--   'acudiente1@sia.edu.co', 'acudiente2@sia.edu.co'
+-- )
+-- ORDER BY rol;
+
+###FILE:19_revocacion_sesiones.sql
+-- ============================================================
+--  19_revocacion_sesiones.sql
+--  RevocaciÃ³n de sesiones JWT (Punto 3 de la auditorÃ­a de login).
+--
+--  Agrega a `usuarios` la columna `token_version`: un contador que
+--  empieza en 0. Cada JWT de sesiÃ³n incluye el valor de `ver`
+--  (token_version) vigente al momento de iniciar sesiÃ³n. Cuando el
+--  usuario cambia/recupera su contraseÃ±a (o el admin la restablece),
+--  se incrementa `token_version` y TODOS los tokens emitidos antes
+--  quedan invÃ¡lidos en el servidor aunque no hayan expirado.
+--
+--  Para el caso de "cerrar sesiÃ³n" (invalidar una sola sesiÃ³n),
+--  se usa adicionalmente una lista negra en memoria de `jti`
+--  (ver src/utils/revocacion.js), sin necesidad de tabla.
+--
+--  Ejecutar a mano en MySQL Workbench (no hay runner de migraciones).
+-- ============================================================
+
+ALTER TABLE usuarios
+    ADD COLUMN token_version INT NOT NULL DEFAULT 0 AFTER ultimo_acceso;
+
+
+###FILE:20_horario_horas.sql
+-- =====================================================================
+-- 20_horario_horas.sql
+-- Plantilla global de horas de trabajo por instituciÃ³n (Punto 1 del
+-- ROADMAP, 2026-09-02).
+--
+-- Idea:
+--   - El ADMIN define UNA VEZ las horas en las que se trabaja en su
+--     instituciÃ³n (por dÃ­a de la semana: hora_inicio y hora_fin).
+--   - El DIRECTOR de curso NO inventa horas: asigna la materia de cada
+--     hora de su curso eligiendo entre estas horas ya planteadas.
+--   - La tabla `horarios` (existente) guarda la asignaciÃ³n por curso:
+--     que materia va en cada (grupo, dia_semana, hora_inicio).
+--
+-- Por quÃ© separar: centraliza la jornada de la instituciÃ³n y evita que
+-- cada curso defina horas distintas e inconsistentes.
+-- =====================================================================
+
+START TRANSACTION;
+
+CREATE TABLE IF NOT EXISTS `horario_horas` (
+  `id` char(36) NOT NULL DEFAULT uuid(),
+  `institucion_id` char(36) NOT NULL,
+  `dia_semana` smallint NOT NULL,      -- 1 = lunes ... 7 = domingo
+  `hora_inicio` time NOT NULL,
+  `hora_fin` time NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_hh_inst_dia` (`institucion_id`, `dia_semana`),
+  CONSTRAINT `uk_hh_inst_dia_hora` UNIQUE (`institucion_id`, `dia_semana`, `hora_inicio`),
+  CONSTRAINT `fk_hh_inst` FOREIGN KEY (`institucion_id`) REFERENCES `instituciones` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_hh_dia` CHECK (`dia_semana` BETWEEN 1 AND 7),
+  CONSTRAINT `chk_hh_horas` CHECK (`hora_fin` > `hora_inicio`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+COMMIT;
+
+
+###FILE:21_performance_indexes.sql
+-- ============================================================
+--  21_performance_indexes.sql â€” Ãndices de rendimiento
+--  Reduce lecturas de disco/full-scans en las rutas calientes
+--  (login, promedios/boletines, matrÃ­culas, plan de evaluaciÃ³n
+--   y generaciÃ³n de boletines) sin cambiar comportamiento.
+-- ============================================================
+
+-- 1. Login: el identificador puede ser correo (ya indexado por UNIQUE)
+--    o nÃºmero de documento. `uq_documento` empieza por tipo_documento,
+--    asÃ­ que numero_documento solo no la puede usar â†’ full scan en el
+--    login por documento. Este Ã­ndice deja ambos lados indexables.
+ALTER TABLE usuarios
+  ADD INDEX idx_numero_documento (numero_documento);
+
+-- 2. Promedios / boletÃ­n / asistencia por estudiante+materia+periodo:
+--    antes solo habÃ­a Ã­ndices individuales por columna; este compuesto
+--    atiende las agregaciones (AVG/COUNT) de un solo salto al Ã­ndice.
+ALTER TABLE notas
+  ADD INDEX idx_notas_estudiante_materia_periodo (estudiante_id, materia_id, periodo_id);
+
+-- 3. ValidaciÃ³n de asistencia y listados de curso: se filtra
+--    `grupo_id = ? AND estado='activa'` en cada jornada; cubre el
+--    filtro completo sin tocar la tabla.
+ALTER TABLE matriculas
+  ADD INDEX idx_matricula_grupo_estado (grupo_id, estado);
+
+-- 4. GeneraciÃ³n y consulta de boletines por periodo y grupo.
+ALTER TABLE boletines
+  ADD INDEX idx_boletin_periodo_grupo (periodo_id, grupo_id);
+
+-- 5. Plan de evaluaciÃ³n: se lista/consulta por materia dentro del
+--    periodo activo.
+ALTER TABLE plan_evaluacion_items
+  ADD INDEX idx_plan_materia_periodo (materia_id, periodo_id);
+
+###FILE:22_chat_mensajeria.sql
+-- =====================================================================
+-- 22_chat_mensajeria.sql
+-- Centro de mensajerÃ­a (chats estilo Messenger):
+--  - `chats`: canal "institucion" (superadmin <-> instituciÃ³n) o par
+--    "personal" (admin <-> docente/estudiante/acudiente).
+--    ente_a/ente_b guardan los ids segÃºn el tipo:
+--       institucion â†’ ente_a = id del superadmin, ente_b = id de la instituciÃ³n
+--       personal    â†’ par canÃ³nico (el menor id primero) para no duplicar chats
+--    `bloqueado_por` = quiÃ©n bloqueÃ³ el chat (NULL = activo). Cualquier
+--    participante puede bloquear; solo el que bloqueÃ³ puede desbloquear.
+--  - `chat_mensajes`: mensajes de cada chat.
+--  - `chat_config`: por instituciÃ³n, si cualquier usuario registrado puede
+--    escribirle al admin (permitir_mensajes_abiertos) o solo si el admin
+--    iniciÃ³ el chat (comportamiento por defecto).
+-- =====================================================================
+
+START TRANSACTION;
+
+CREATE TABLE IF NOT EXISTS chats (
+    id             CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    tipo           ENUM('institucion','personal') NOT NULL,
+    ente_a         CHAR(36)     NOT NULL,
+    ente_b         CHAR(36)     NOT NULL,
+    institucion_id CHAR(36)     NULL,
+    creado_por     CHAR(36)     NULL,
+    bloqueado_por  CHAR(36)     NULL,
+    created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_chat_par (tipo, ente_a, ente_b),
+    KEY idx_chat_inst (institucion_id),
+    FOREIGN KEY (institucion_id) REFERENCES instituciones(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS chat_mensajes (
+    id           CHAR(36)  PRIMARY KEY DEFAULT (UUID()),
+    chat_id      CHAR(36)  NOT NULL,
+    remitente_id CHAR(36)  NOT NULL,
+    texto        TEXT      NOT NULL,
+    leido        TINYINT(1) NOT NULL DEFAULT 0,
+    created_at   DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (chat_id)      REFERENCES chats(id)     ON DELETE CASCADE,
+    FOREIGN KEY (remitente_id) REFERENCES usuarios(id)  ON DELETE CASCADE,
+    KEY idx_msg_chat (chat_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS chat_config (
+    institucion_id               CHAR(36)   PRIMARY KEY,
+    permitir_mensajes_abiertos   BOOLEAN    NOT NULL DEFAULT FALSE,
+    updated_at                   DATETIME   NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (institucion_id) REFERENCES instituciones(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+COMMIT;
+
+###FILE:23_materias_generales.sql
+-- =====================================================================
+-- 23_materias_generales.sql
+-- Permite materias "generales" de instituciÃ³n (sin grado ni curso),
+-- creadas por el admin (p. ej. Ã‰tica, ReligiÃ³n) que luego pueden
+-- asignarse a cualquier curso y a varios docentes.
+--   â€¢ materias.grado_id            â†’ pasa a NULL (una materia general no
+--     pertenece a un grado). Se conserva la FK (nullable).
+--   â€¢ materias.institucion_id      â†’ nueva columna que fija a quÃ©
+--     instituciÃ³n pertenece la materia. `areas` es global (sin
+--     institucion_id), asÃ­ que el scope se guarda en materias.
+--   â€¢ docentes_materias.grupo_id   â†’ pasa a NULL (una co-docencia puede
+--     ser de la materia general, sin curso).
+--   â€¢ docentes_materias.institucion_id â†’ nueva, heredada del backfill
+--     desde materias.
+-- Archivo idempotente (guards IF [NOT] EXISTS) para poder reintentarlo
+-- de forma segura si fallÃ³ a mitad de camino.
+-- =====================================================================
+
+START TRANSACTION;
+
+-- 1) Quitar las FKs que impiden NULL en las columnas que cambian.
+ALTER TABLE `materias`
+  DROP FOREIGN KEY IF EXISTS `materias_ibfk_2`;
+
+ALTER TABLE `docentes_materias`
+  DROP FOREIGN KEY IF EXISTS `docentes_materias_ibfk_3`;
+
+-- 2) materias: columna institucion_id (nullable primero), backfill
+--    desde el grado actual y luego NOT NULL.
+ALTER TABLE `materias`
+  ADD COLUMN IF NOT EXISTS `institucion_id` char(36) DEFAULT NULL AFTER `id`;
+
+UPDATE `materias` m
+JOIN `grados` gr ON gr.`id` = m.`grado_id`
+SET m.`institucion_id` = gr.`institucion_id`
+WHERE m.`institucion_id` IS NULL;
+
+ALTER TABLE `materias`
+  MODIFY `institucion_id` char(36) NOT NULL;
+
+-- 3) materias: grado_id ahora opcional.
+ALTER TABLE `materias`
+  MODIFY `grado_id` char(36) DEFAULT NULL;
+
+-- 4) docentes_materias: columna institucion_id (nullable primero),
+--    backfill desde la materia y luego NOT NULL; grupo_id opcional.
+ALTER TABLE `docentes_materias`
+  ADD COLUMN IF NOT EXISTS `institucion_id` char(36) DEFAULT NULL AFTER `materia_id`;
+
+UPDATE `docentes_materias` dm
+JOIN `materias` m ON m.`id` = dm.`materia_id`
+SET dm.`institucion_id` = m.`institucion_id`
+WHERE dm.`institucion_id` IS NULL;
+
+ALTER TABLE `docentes_materias`
+  MODIFY `institucion_id` char(36) NOT NULL;
+
+ALTER TABLE `docentes_materias`
+  MODIFY `grupo_id` char(36) DEFAULT NULL;
+
+-- 5) Re-crear las FKs (nullable): si el id viene, debe existir; NULL es
+--    vÃ¡lido. Se agregan solo si ya no existen (no hay IF NOT EXISTS para
+--    ADD CONSTRAINT, se resuelve con SQL dinÃ¡mico).
+SET @existeMaterias := (SELECT COUNT(*)
+  FROM information_schema.TABLE_CONSTRAINTS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'materias'
+    AND CONSTRAINT_NAME = 'materias_ibfk_2'
+    AND CONSTRAINT_TYPE = 'FOREIGN KEY');
+
+SET @sqlMaterias := IF(@existeMaterias = 0,
+  'ALTER TABLE materias ADD CONSTRAINT materias_ibfk_2 FOREIGN KEY (grado_id) REFERENCES grados(id) ON DELETE CASCADE',
+  'SELECT 1');
+PREPARE stmtMaterias FROM @sqlMaterias;
+EXECUTE stmtMaterias;
+DEALLOCATE PREPARE stmtMaterias;
+
+SET @existeDocentes := (SELECT COUNT(*)
+  FROM information_schema.TABLE_CONSTRAINTS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'docentes_materias'
+    AND CONSTRAINT_NAME = 'docentes_materias_ibfk_3'
+    AND CONSTRAINT_TYPE = 'FOREIGN KEY');
+
+SET @sqlDocentes := IF(@existeDocentes = 0,
+  'ALTER TABLE docentes_materias ADD CONSTRAINT docentes_materias_ibfk_3 FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE',
+  'SELECT 1');
+PREPARE stmtDocentes FROM @sqlDocentes;
+EXECUTE stmtDocentes;
+DEALLOCATE PREPARE stmtDocentes;
+
+COMMIT;
+
+###FILE:24_reporte_estudiantil.sql
+-- =====================================================================
+-- 24_reporte_estudiantil.sql
+-- Expediente del estudiante para el "Reporte estudiantil" de 3 pÃ¡ginas
+-- (datos / compromiso / observaciones) + pÃ¡ginas personalizadas.
+--   â€¢ reporte_compromisos      â†’ pÃ¡gina de compromiso (observaciÃ³n +
+--     compromiso por mal desempeÃ±o o comportamiento, con estado y
+--     seguimiento).
+--   â€¢ reporte_observaciones    â†’ observaciones individuales cronolÃ³gicas.
+--   â€¢ reporte_paginas_personalizadas â†’ pÃ¡ginas extra con bloques
+--     (texto/cuadros); el frontend empieza a usarlas en la tarea
+--     "Punto 4".
+-- Archivo idempotente (IF NOT EXISTS) para poder reintentarlo de forma
+-- segura si fallÃ³ a mitad de camino.
+-- =====================================================================
+
+CREATE TABLE IF NOT EXISTS reporte_compromisos (
+    id               CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    institucion_id   CHAR(36)     NOT NULL,
+    estudiante_id    CHAR(36)     NOT NULL,
+    creado_por       CHAR(36)     NOT NULL,
+    rol_creador      VARCHAR(20)  NOT NULL,
+    motivo           VARCHAR(150) NOT NULL,
+    observacion      TEXT,
+    compromiso       TEXT         NOT NULL,
+    estado           ENUM('pendiente','cumplido') NOT NULL DEFAULT 'pendiente',
+    fecha_compromiso DATE         NOT NULL,
+    fecha_limite     DATE,
+    fecha_cumplido   DATE,
+    seguimiento      TEXT,
+    created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (institucion_id) REFERENCES instituciones(id),
+    FOREIGN KEY (estudiante_id)  REFERENCES usuarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (creado_por)     REFERENCES usuarios(id),
+    INDEX idx_rc_estudiante (estudiante_id),
+    INDEX idx_rc_institucion (institucion_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS reporte_observaciones (
+    id               CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    institucion_id   CHAR(36)     NOT NULL,
+    estudiante_id    CHAR(36)     NOT NULL,
+    creado_por       CHAR(36)     NOT NULL,
+    rol_creador      VARCHAR(20)  NOT NULL,
+    tipo             ENUM('academica','comportamiento','positiva','general') NOT NULL DEFAULT 'general',
+    observacion      TEXT         NOT NULL,
+    created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (institucion_id) REFERENCES instituciones(id),
+    FOREIGN KEY (estudiante_id)  REFERENCES usuarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (creado_por)     REFERENCES usuarios(id),
+    INDEX idx_ro_estudiante (estudiante_id),
+    INDEX idx_ro_institucion (institucion_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS reporte_paginas_personalizadas (
+    id               CHAR(36)     PRIMARY KEY DEFAULT (UUID()),
+    institucion_id   CHAR(36)     NOT NULL,
+    estudiante_id    CHAR(36)     NOT NULL,
+    creado_por       CHAR(36),
+    titulo           VARCHAR(120) NOT NULL DEFAULT 'PÃ¡gina personalizada',
+    contenido_json   JSON,
+    orden            INT          NOT NULL DEFAULT 0,
+    created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (institucion_id) REFERENCES instituciones(id),
+    FOREIGN KEY (estudiante_id)  REFERENCES usuarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (creado_por)     REFERENCES usuarios(id),
+    INDEX idx_rpp_estudiante (estudiante_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+###FILE:25_promocion_anual.sql
+-- =====================================================================
+-- 25_promocion_anual.sql
+-- Cierre de aÃ±o / promociÃ³n masiva (ROADMAP, Punto 5).
+--   â€¢ matriculas.estado gana 'promovido': las filas del aÃ±o que cierra
+--     NO se borran; pasan a 'promovido' y quedan como histÃ³rico.
+--   â€¢ grupos.anio_lectivo: identifica a quÃ© aÃ±o lectivo pertenece cada
+--     grupo (el mismo "501" del aÃ±o vigente y el "501" del aÃ±o siguiente
+--     son entidades distintas). El UNIQUE uq_grupo pasa de
+--     (grado_id, nombre) a (grado_id, nombre, anio_lectivo).
+-- Compatible con MySQL 8 y MariaDB: NO usa RENAME INDEX (MariaDB no lo
+-- soporta); recrea el Ã­ndice con ADD/DROP en un orden FK-seguro
+-- (el Ã­ndice nuevo arranca por grado_id, asÃ­ que sigue cubriendo la FK
+-- grupos.grado_id -> grados(id) al momento de soltar el viejo).
+-- Archivo IDEMPOTENTE: usa guardas sobre information_schema, asÃ­ si
+-- falla a mitad de camino se puede reintentar sin tocar lo ya aplicado.
+-- =====================================================================
+
+USE sia_db;
+
+-- Doble comilla = literal de string (desactiva ANSI_QUOTES por si acaso)
+SET SESSION sql_mode = REPLACE(@@sql_mode, 'ANSI_QUOTES', '');
+
+-- 1) anio_lectivo en grupos (nullable mientras se backfillea)
+SET @col = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'grupos' AND COLUMN_NAME = 'anio_lectivo'
+);
+SET @ddl = IF(@col = 0,
+  "ALTER TABLE grupos ADD COLUMN anio_lectivo SMALLINT NULL AFTER grado_id",
+  "SELECT 'anio_lectivo ya existia'");
+PREPARE c1 FROM @ddl; EXECUTE c1; DEALLOCATE PREPARE c1;
+
+-- 2) Backfill: Ãºltimo aÃ±o lectivo visto en las matrÃ­culas del grupo;
+--    si el grupo no tiene matrÃ­culas, el aÃ±o actual. Es idempotente.
+UPDATE grupos g
+LEFT JOIN (
+    SELECT grupo_id, MAX(anio_lectivo) AS max_anio
+    FROM matriculas
+    GROUP BY grupo_id
+) m ON m.grupo_id = g.id
+SET g.anio_lectivo = COALESCE(m.max_anio, YEAR(CURRENT_DATE));
+
+-- 3) Not NULL (repetir es inofensivo)
+ALTER TABLE grupos
+    MODIFY anio_lectivo SMALLINT NOT NULL;
+
+-- 4) UNIQUE por aÃ±o: (grado_id, nombre, anio_lectivo)
+--    Convergente e idempotente para MySQL 8 y MariaDB (IF EXISTS, como
+--    en la migraciÃ³n 23): el Ã­ndice temporero arranca por grado_id y
+--    cubre la FK grupos.grado_id -> grados(id) mientras se suelta el
+--    uq_grupo viejo.
+--    A) Ãndice temporero si falta (decisiÃ³n con lectura previa al DDL)
+SET @has_anio = (
+  SELECT COUNT(*) FROM information_schema.STATISTICS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'grupos' AND INDEX_NAME = 'uq_grupo_anio'
+);
+SET @ddl = IF(@has_anio = 0,
+  "ALTER TABLE grupos ADD UNIQUE KEY uq_grupo_anio (grado_id, nombre, anio_lectivo)",
+  "SELECT 'uq_grupo_anio ya existia'");
+PREPARE c2 FROM @ddl; EXECUTE c2; DEALLOCATE PREPARE c2;
+
+--    B) Soltar el uq_grupo viejo (y el nuevo si se repitiÃ³)
+ALTER TABLE grupos DROP INDEX IF EXISTS uq_grupo;
+
+--    C) Nombre canÃ³nico con el aÃ±o
+ALTER TABLE grupos ADD UNIQUE KEY uq_grupo (grado_id, nombre, anio_lectivo);
+
+--    D) Limpiar el temporero
+ALTER TABLE grupos DROP INDEX IF EXISTS uq_grupo_anio;
+
+-- 5) Nuevo estado 'promovido' para las matrÃ­culas del aÃ±o que cierra
+ALTER TABLE matriculas
+    MODIFY estado ENUM('activa','retirada','trasladada','graduada','promovido') NOT NULL DEFAULT 'activa';
+
+###FILE:26_certificados.sql
+-- =====================================================================
+-- 26_certificados.sql
+-- Certificados y constancias (ROADMAP, Punto 6).
+--   â€¢ archivos.tipo gana 'certificado' (PDF generado, mismo patrÃ³n que
+--     'boletin').
+--   â€¢ instituciones gana los campos de firma de los documentos que se
+--     EXPIDEN en esa instituciÃ³n: nombre_firma (quiÃ©n firma), cargo_firma
+--     (su cargo) y documento_firma (documento de identidad de quien
+--     firma). Por defecto se resuelve con el admin que genera el
+--     certificado; se edita desde la secciÃ³n "Certificados".
+--   â€¢ certificados: historial de documentos expedidos. Cada generaciÃ³n
+--     es una fila nueva (no se sobreescribe) y el PDF queda en storage/
+--     como un `archivos` mÃ¡s, para re-descarga.
+-- Compatible con MySQL 8 y MariaDB, IDEMPOTENTE (guardas sobre
+-- information_schema + PREPARE, patrÃ³n de la migraciÃ³n 25).
+-- =====================================================================
+
+USE sia_db;
+
+SET SESSION sql_mode = REPLACE(@@sql_mode, 'ANSI_QUOTES', '');
+
+-- â”€â”€ 1) archivos.tipo gana 'certificado' â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+-- Rehacer el ENUM completo manteniendo los valores actuales ('boletin'
+-- ya existe por la 16) y agregando 'certificado' antes de 'otro'.
+SET @has_cert = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'archivos'
+    AND COLUMN_NAME = 'tipo' AND COLUMN_TYPE LIKE '%certificado%'
+);
+SET @ddl = IF(@has_cert = 0,
+  "ALTER TABLE archivos MODIFY COLUMN tipo ENUM(
+     'recurso_clase','tarea_entregada','foto_perfil','logo_institucion',
+     'comunicado','fondo_personalizado','boletin','certificado','otro'
+   ) NOT NULL DEFAULT 'otro'",
+  "SELECT 'archivos.tipo ya tiene certificado'");
+PREPARE c1 FROM @ddl; EXECUTE c1; DEALLOCATE PREPARE c1;
+
+-- â”€â”€ 2) Campos de firma en instituciones â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+SET @has_firma = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'instituciones'
+    AND COLUMN_NAME = 'nombre_firma'
+);
+SET @ddl2 = IF(@has_firma = 0,
+  "ALTER TABLE instituciones
+     ADD COLUMN nombre_firma   VARCHAR(150) NULL AFTER logo_url,
+     ADD COLUMN cargo_firma    VARCHAR(120) NULL AFTER nombre_firma,
+     ADD COLUMN documento_firma VARCHAR(20)  NULL AFTER cargo_firma",
+  "SELECT 'campos de firma ya existian'");
+PREPARE c2 FROM @ddl2; EXECUTE c2; DEALLOCATE PREPARE c2;
+
+-- â”€â”€ 3) Tabla certificados (historial) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+CREATE TABLE IF NOT EXISTS certificados (
+    id              CHAR(36)  PRIMARY KEY DEFAULT (UUID()),
+    institucion_id  CHAR(36)  NOT NULL,
+    estudiante_id   CHAR(36)  NOT NULL,
+    tipo            ENUM('estudio','notas','paz_y_salvo') NOT NULL,
+    consecutivo     INT UNSIGNED NOT NULL,
+    anio_lectivo    SMALLINT  NOT NULL,
+    generado_por    CHAR(36)  NOT NULL,
+    archivo_id      CHAR(36)  NOT NULL,
+    created_at      DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_cert_consec (institucion_id, consecutivo),
+    INDEX idx_cert_estudiante (estudiante_id),
+    CONSTRAINT fk_cert_institucion FOREIGN KEY (institucion_id) REFERENCES instituciones(id),
+    CONSTRAINT fk_cert_estudiante  FOREIGN KEY (estudiante_id)  REFERENCES usuarios(id) ON DELETE CASCADE,
+    CONSTRAINT fk_cert_generado    FOREIGN KEY (generado_por)   REFERENCES usuarios(id),
+    CONSTRAINT fk_cert_archivo     FOREIGN KEY (archivo_id)     REFERENCES archivos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+###FILE:27_perfil_docente.sql
+-- =====================================================================
+-- 27_perfil_docente.sql
+-- Perfil del docente (ROADMAP Ronda D, punto D4).
+--   Agrega a `usuarios` los campos descriptivos del perfil docente.
+--   Se usan solo para el rol 'docente' (los demas roles los dejan NULL),
+--   pero viven en usuarios para no crear tabla nueva.
+--   â€¢ cargo             : trabajo/cargo (ej. "Docente de Matematicas")
+--   â€¢ titulo_academico  : formacion (ej. "Licenciado en Matematicas")
+--   â€¢ areas             : areas que ensena (texto libre)
+--   â€¢ hijos_institucion : hijos en la institucion (texto libre)
+--   â€¢ biografia         : presentacion libre
+--   (usuarios ya tiene telefono y direccion.)
+-- Compatible con MySQL 8 y MariaDB, IDEMPOTENTE (guardas sobre
+-- information_schema + PREPARE, patron de la migracion 26).
+-- =====================================================================
+
+USE sia_db;
+
+SET SESSION sql_mode = REPLACE(@@sql_mode, 'ANSI_QUOTES', '');
+
+SET @has_perfil_docente = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'usuarios'
+    AND COLUMN_NAME = 'biografia'
+);
+SET @ddl = IF(@has_perfil_docente = 0,
+  "ALTER TABLE usuarios
+     ADD COLUMN cargo              VARCHAR(120) NULL AFTER direccion,
+     ADD COLUMN titulo_academico   VARCHAR(150) NULL AFTER cargo,
+     ADD COLUMN areas              VARCHAR(255) NULL AFTER titulo_academico,
+     ADD COLUMN hijos_institucion  VARCHAR(255) NULL AFTER areas,
+     ADD COLUMN biografia          TEXT         NULL AFTER hijos_institucion",
+  "SELECT 'perfil docente ya existia'");
+PREPARE c1 FROM @ddl; EXECUTE c1; DEALLOCATE PREPARE c1;
+
+
+###FILE:28_acudiente_registro.sql
+-- =====================================================================
+-- 28_acudiente_registro.sql
+-- Autoregistro del acudiente con el cÃ³digo del curso del hijo (ROADMAP D5).
+--   â€¢ acudientes_estudiantes.codigo_confirmado: guarda el cÃ³digo de curso
+--     que el acudiente usÃ³ al vincularse a sÃ­ mismo (trazabilidad). El
+--     cÃ³digo solo valida el vÃ­nculo UNA vez, al registrarse; luego el
+--     acudiente entra con su propia contraseÃ±a y no se revalida.
+-- Compatible con MySQL 8 y MariaDB, IDEMPOTENTE (information_schema +
+-- PREPARE, patrÃ³n de la migraciÃ³n 25/26).
+-- =====================================================================
+
+USE sia_db;
+
+SET SESSION sql_mode = REPLACE(@@sql_mode, 'ANSI_QUOTES', '');
+
+SET @has_codigo = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'acudientes_estudiantes'
+    AND COLUMN_NAME = 'codigo_confirmado'
+);
+SET @ddl = IF(@has_codigo = 0,
+  "ALTER TABLE acudientes_estudiantes
+     ADD COLUMN codigo_confirmado CHAR(8) NULL AFTER es_principal",
+  "SELECT 'codigo_confirmado ya existia'");
+PREPARE c1 FROM @ddl; EXECUTE c1; DEALLOCATE PREPARE c1;
+
+
+###FILE:29_tareas_estado.sql
+-- =====================================================================
+-- 29_tareas_estado.sql
+-- Ciclo lectivo + lÃ­mites (ROADMAP D6).
+--   â€¢ tareas.estado: 'borrador' | 'publicada'. Una tarea creada cuando
+--     el periodo NO estÃ¡ abierto se guarda en 'borrador' (no se notifica
+--     ni la ve el estudiante). Se publica sola al abrir el periodo, o el
+--     docente la publica antes con el botÃ³n "Publicar".
+--     DEFAULT 'publicada' para no ocultar las tareas ya existentes.
+-- Compatible con MySQL 8 y MariaDB, IDEMPOTENTE (information_schema +
+-- PREPARE, patrÃ³n de la migraciÃ³n 25/26/28).
+-- =====================================================================
+
+USE sia_db;
+
+SET SESSION sql_mode = REPLACE(@@sql_mode, 'ANSI_QUOTES', '');
+
+SET @has_estado = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tareas'
+    AND COLUMN_NAME = 'estado'
+);
+SET @ddl = IF(@has_estado = 0,
+  "ALTER TABLE tareas
+     ADD COLUMN estado ENUM('borrador','publicada') NOT NULL DEFAULT 'publicada' AFTER valor_max,
+     ADD INDEX idx_tarea_estado (estado)",
+  "SELECT 'tareas.estado ya existia'");
+PREPARE c1 FROM @ddl; EXECUTE c1; DEALLOCATE PREPARE c1;
+
+
+###FILE:30_notas_periodo_cierre.sql
+-- =====================================================================
+-- 30_notas_periodo_cierre.sql
+-- Snapshot de nota por periodo (ROADMAP D7).
+--   Al trasladar a un estudiante de curso, su promedio anual debe
+--   combinar los periodos cursados en el curso anterior con los del nuevo.
+--   Como las notas se calculan (no se guardan) y dejan de pertenecer al
+--   estudiante al salir del curso, este snapshot congela el promedio de
+--   cada materia por periodo en el momento del traslado.
+--   Identidad de materia entre cursos: por NOMBRE de materia (dentro del
+--   mismo grado, D7); el Ã¡rea se guarda solo informativo.
+-- Compatible con MySQL 8 y MariaDB, IDEMPOTENTE.
+-- =====================================================================
+
+USE sia_db;
+
+START TRANSACTION;
+
+CREATE TABLE IF NOT EXISTS `notas_periodo_cierre` (
+  `id`              CHAR(36)      NOT NULL PRIMARY KEY DEFAULT (UUID()),
+  `estudiante_id`   CHAR(36)      NOT NULL,
+  `periodo_id`      CHAR(36)      NOT NULL,
+  `grupo_id`        CHAR(36)      NOT NULL,
+  `materia_nombre`  VARCHAR(150)  NOT NULL,
+  `area_nombre`     VARCHAR(100)  DEFAULT NULL,
+  `promedio_periodo` DECIMAL(5,2) NOT NULL,
+  `anio_lectivo`    SMALLINT      NOT NULL,
+  `created_at`      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uq_cierre` (`estudiante_id`, `periodo_id`, `materia_nombre`),
+  KEY `idx_cierre_estudiante` (`estudiante_id`),
+  CONSTRAINT `fk_cierre_estudiante` FOREIGN KEY (`estudiante_id`)
+    REFERENCES `usuarios` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_cierre_periodo` FOREIGN KEY (`periodo_id`)
+    REFERENCES `periodos_academicos` (`id`),
+  CONSTRAINT `fk_cierre_grupo` FOREIGN KEY (`grupo_id`)
+    REFERENCES `grupos` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+COMMIT;
+
+###FILE:31_boletines_anual.sql
+-- =====================================================================
+-- 31_boletines_anual.sql
+-- Informe anual (ROADMAP D8).
+--   El historial `boletines` hoy solo guarda boletines por periodo
+--   (periodo_id NOT NULL). El informe anual recorre TODOS los periodos
+--   del aÃ±o, asÃ­ que:
+--     â€¢ periodo_id pasa a NULL (no es un periodo puntual),
+--     â€¢ nueva columna tipo: 'periodo' (default, no cambia nada) | 'anual',
+--     â€¢ nueva columna anio_lectivo: aÃ±o al que corresponde el informe.
+-- Compatible con MySQL 8 y MariaDB, IDEMPOTENTE (information_schema +
+-- PREPARE, patrÃ³n de las migraciones 28/29).
+-- =====================================================================
+
+USE sia_db;
+
+SET SESSION sql_mode = REPLACE(@@sql_mode, 'ANSI_QUOTES', '');
+
+SET @has_tipo = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'boletines'
+    AND COLUMN_NAME = 'tipo'
+);
+SET @ddl = IF(@has_tipo = 0,
+  "ALTER TABLE boletines
+     ADD COLUMN tipo ENUM('periodo','anual') NOT NULL DEFAULT 'periodo' AFTER periodo_id,
+     ADD COLUMN anio_lectivo SMALLINT NULL AFTER tipo",
+  "SELECT 'boletines.tipo ya existia'");
+PREPARE c1 FROM @ddl; EXECUTE c1; DEALLOCATE PREPARE c1;
+
+SET @per_not_null = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'boletines'
+    AND COLUMN_NAME = 'periodo_id' AND IS_NULLABLE = 'NO'
+);
+SET @ddl2 = IF(@per_not_null = 1,
+  "ALTER TABLE boletines MODIFY COLUMN periodo_id char(36) NULL",
+  "SELECT 'boletines.periodo_id ya es nullable'");
+PREPARE c2 FROM @ddl2; EXECUTE c2; DEALLOCATE PREPARE c2;
+
+###FILE:32_materias_curso.sql
+-- =====================================================================
+-- 32_materias_curso.sql
+-- VÃ­nculo explÃ­cito MATERIA â†” CURSO (ROADMAP E1).
+--   El admin crea materias "generales" de la instituciÃ³n (materias.grupo_id
+--   = NULL) y luego, dentro de cada curso, elige cuÃ¡les de esas materias se
+--   dictan. Antes ese vÃ­nculo solo existÃ­a de forma implÃ­cita en
+--   `docentes_materias.grupo_id` (hacÃ­a falta asignar un docente); esta tabla
+--   permite definir las materias del curso de forma independiente de quiÃ©n
+--   las dicte.
+--   `materias.grupo_id` se conserva (historicidad) y sigue funcionando; esta
+--   tabla es el catÃ¡logo cursoâ†’materias para el nuevo flujo.
+-- Compatible con MySQL 8 y MariaDB, IDEMPOTENTE.
+-- =====================================================================
+
+USE sia_db;
+
+START TRANSACTION;
+
+CREATE TABLE IF NOT EXISTS `materias_curso` (
+  `id`             CHAR(36)  NOT NULL PRIMARY KEY DEFAULT (UUID()),
+  `institucion_id` CHAR(36)  NOT NULL,
+  `grupo_id`       CHAR(36)  NOT NULL,
+  `materia_id`     CHAR(36)  NOT NULL,
+  `created_at`     DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uq_materia_curso` (`grupo_id`, `materia_id`),
+  KEY `idx_mc_materia` (`materia_id`),
+  KEY `idx_mc_grupo` (`grupo_id`),
+  CONSTRAINT `fk_mc_institucion` FOREIGN KEY (`institucion_id`)
+    REFERENCES `instituciones` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_mc_grupo` FOREIGN KEY (`grupo_id`)
+    REFERENCES `grupos` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_mc_materia` FOREIGN KEY (`materia_id`)
+    REFERENCES `materias` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+COMMIT;
+
+
+###FILE:33_chat_curso.sql
+-- =====================================================================
+-- 33_chat_curso.sql
+-- Chat del curso (ROADMAP Ronda F, punto F5).
+--   Un canal de chat POR CURSO (grupo) donde solo escriben los docentes
+--   asignados (y co-docentes) ademÃ¡s del SISTEMA. Estudiantes y acudientes
+--   solo leen. El sistema publica: creaciÃ³n/cierre de actividades,
+--   notas publicadas, comunicados del curso y videollamadas (con el
+--   cÃ³digo de sala y el enlace directo en `datos`).
+-- Cambios:
+--   chats: tipo + 'curso', columna grupo_id (Ãºnica: un chat por curso).
+--         ente_a/ente_b pasan a NULL (en un chat de curso no hay par).
+--   chat_mensajes: remitente_id nullable (mensajes del sistema), columna
+--         origen ('usuario'|'sistema'), evento (tipo del aviso) y datos
+--         JSON (p. ej. { sala, url } de la videollamada).
+-- Idempotente (MySQL 8 / MariaDB), igual que el resto del repo.
+-- =====================================================================
+
+USE sia_db;
+
+START TRANSACTION;
+
+-- â”€â”€ chats: tipo 'curso' â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'sia_db' AND table_name = 'chats' AND column_name = 'grupo_id');
+SET @sql := IF(@c = 0,
+  'ALTER TABLE chats ADD COLUMN grupo_id CHAR(36) NULL AFTER institucion_id',
+  'DO (SELECT 1)');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'sia_db' AND table_name = 'chats' AND column_name = 'tipo');
+SET @sql := IF(@c > 0,
+  "ALTER TABLE chats MODIFY COLUMN tipo ENUM('institucion','personal','curso') NOT NULL",
+  'DO (SELECT 1)');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- ente_a/ente_b a NULL (en chat de curso no aplican)
+ALTER TABLE chats MODIFY ente_a CHAR(36) NULL, MODIFY ente_b CHAR(36) NULL;
+
+-- Un Ãºnico chat por curso
+SET @i := (SELECT COUNT(*) FROM information_schema.statistics
+           WHERE table_schema = 'sia_db' AND table_name = 'chats' AND index_name = 'uq_chat_curso');
+SET @sql := IF(@i = 0,
+  'ALTER TABLE chats ADD UNIQUE KEY uq_chat_curso (grupo_id)',
+  'DO (SELECT 1)');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- â”€â”€ chat_mensajes: remitente sistema â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+ALTER TABLE chat_mensajes MODIFY remitente_id CHAR(36) NULL;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'sia_db' AND table_name = 'chat_mensajes' AND column_name = 'origen');
+SET @sql := IF(@c = 0,
+  "ALTER TABLE chat_mensajes ADD COLUMN origen ENUM('usuario','sistema') NOT NULL DEFAULT 'usuario' AFTER remitente_id",
+  'DO (SELECT 1)');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'sia_db' AND table_name = 'chat_mensajes' AND column_name = 'evento');
+SET @sql := IF(@c = 0,
+  "ALTER TABLE chat_mensajes ADD COLUMN evento VARCHAR(40) NULL AFTER texto",
+  'DO (SELECT 1)');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'sia_db' AND table_name = 'chat_mensajes' AND column_name = 'datos');
+SET @sql := IF(@c = 0,
+  'ALTER TABLE chat_mensajes ADD COLUMN datos JSON NULL AFTER evento',
+  'DO (SELECT 1)');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+COMMIT;
+
+
+###FILE:34_nota_minima_aprobacion_institucion.sql
+-- Umbral de aprobaciÃ³n configurable por instituciÃ³n en escala de 0 a 10.
+START TRANSACTION;
+
+SET @columna_existe := (
+  SELECT COUNT(*)
+  FROM information_schema.columns
+  WHERE table_schema = DATABASE()
+    AND table_name = 'configuracion'
+    AND column_name = 'nota_minima_aprobacion'
+);
+SET @sql := IF(
+  @columna_existe = 0,
+  'ALTER TABLE configuracion ADD COLUMN nota_minima_aprobacion DECIMAL(4,2) NOT NULL DEFAULT 6.00',
+  'DO 0'
+);
+PREPARE migracion FROM @sql;
+EXECUTE migracion;
+DEALLOCATE PREPARE migracion;
+
+SET @restriccion_existe := (
+  SELECT COUNT(*)
+  FROM information_schema.table_constraints
+  WHERE constraint_schema = DATABASE()
+    AND table_name = 'configuracion'
+    AND constraint_name = 'chk_config_nota_minima_aprobacion'
+);
+SET @sql := IF(
+  @restriccion_existe = 0,
+  'ALTER TABLE configuracion ADD CONSTRAINT chk_config_nota_minima_aprobacion CHECK (nota_minima_aprobacion >= 0 AND nota_minima_aprobacion <= 10)',
+  'DO 0'
+);
+PREPARE migracion FROM @sql;
+EXECUTE migracion;
+DEALLOCATE PREPARE migracion;
+
+COMMIT;
+
+
+###FILE:35_asistencia_dia.sql
+-- Asistencia compartida por curso: una fila por estudiante y fecha.
+USE sia_db;
+
+CREATE TABLE IF NOT EXISTS asistencia_dia (
+  id              CHAR(36) NOT NULL PRIMARY KEY DEFAULT (UUID()),
+  institucion_id  CHAR(36) NOT NULL,
+  grupo_id        CHAR(36) NOT NULL,
+  estudiante_id   CHAR(36) NOT NULL,
+  fecha           DATE NOT NULL,
+  estado          ENUM('asistio','falta','tarde','justificada') NOT NULL,
+  motivo          TEXT NULL,
+  archivo_url     VARCHAR(500) NULL,
+  archivo_nombre  VARCHAR(255) NULL,
+  registrado_por  CHAR(36) NOT NULL,
+  created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_asistencia_dia_grupo_estudiante_fecha (grupo_id, estudiante_id, fecha),
+  KEY idx_asistencia_dia_grupo_fecha (grupo_id, fecha),
+  KEY idx_asistencia_dia_estudiante_fecha (estudiante_id, fecha),
+  CONSTRAINT fk_asistencia_dia_institucion FOREIGN KEY (institucion_id)
+    REFERENCES instituciones (id) ON DELETE CASCADE,
+  CONSTRAINT fk_asistencia_dia_grupo FOREIGN KEY (grupo_id)
+    REFERENCES grupos (id) ON DELETE CASCADE,
+  CONSTRAINT fk_asistencia_dia_estudiante FOREIGN KEY (estudiante_id)
+    REFERENCES usuarios (id) ON DELETE CASCADE,
+  CONSTRAINT fk_asistencia_dia_registrado_por FOREIGN KEY (registrado_por)
+    REFERENCES usuarios (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+###FILE:35_chat_adjuntos.sql
+-- =====================================================================
+-- 35_chat_adjuntos.sql
+-- Adjuntos y mensajes de voz de la mensajerÃ­a directa.
+-- =====================================================================
+
+USE sia_db;
+
+START TRANSACTION;
+
+SET @tiene_archivo_id = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'chat_mensajes'
+    AND COLUMN_NAME = 'archivo_id'
+);
+SET @ddl = IF(@tiene_archivo_id = 0,
+  'ALTER TABLE chat_mensajes ADD COLUMN archivo_id CHAR(36) NULL AFTER remitente_id',
+  'SELECT 1');
+PREPARE chat_adj_1 FROM @ddl; EXECUTE chat_adj_1; DEALLOCATE PREPARE chat_adj_1;
+
+SET @tiene_tipo = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'chat_mensajes'
+    AND COLUMN_NAME = 'tipo'
+);
+SET @ddl = IF(@tiene_tipo = 0,
+  'ALTER TABLE chat_mensajes ADD COLUMN tipo ENUM(''texto'',''archivo'',''audio'') NOT NULL DEFAULT ''texto'' AFTER archivo_id',
+  'SELECT 1');
+PREPARE chat_adj_2 FROM @ddl; EXECUTE chat_adj_2; DEALLOCATE PREPARE chat_adj_2;
+
+SET @tiene_transcripcion = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'chat_mensajes'
+    AND COLUMN_NAME = 'transcripcion'
+);
+SET @ddl = IF(@tiene_transcripcion = 0,
+  'ALTER TABLE chat_mensajes ADD COLUMN transcripcion TEXT NULL AFTER texto',
+  'SELECT 1');
+PREPARE chat_adj_3 FROM @ddl; EXECUTE chat_adj_3; DEALLOCATE PREPARE chat_adj_3;
+
+SET @texto_opcional = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'chat_mensajes'
+    AND COLUMN_NAME = 'texto' AND IS_NULLABLE = 'YES'
+);
+SET @ddl = IF(@texto_opcional = 0,
+  'ALTER TABLE chat_mensajes MODIFY COLUMN texto TEXT NULL',
+  'SELECT 1');
+PREPARE chat_adj_4 FROM @ddl; EXECUTE chat_adj_4; DEALLOCATE PREPARE chat_adj_4;
+
+SET @tiene_fk_archivo = (
+  SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
+  WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'chat_mensajes'
+    AND CONSTRAINT_NAME = 'fk_chat_mensajes_archivo'
+);
+SET @ddl = IF(@tiene_fk_archivo = 0,
+  'ALTER TABLE chat_mensajes ADD CONSTRAINT fk_chat_mensajes_archivo FOREIGN KEY (archivo_id) REFERENCES archivos(id) ON DELETE SET NULL',
+  'SELECT 1');
+PREPARE chat_adj_5 FROM @ddl; EXECUTE chat_adj_5; DEALLOCATE PREPARE chat_adj_5;
+
+SET @tiene_tipo_chat = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'archivos'
+    AND COLUMN_NAME = 'tipo' AND COLUMN_TYPE LIKE '%chat_adjunto%'
+);
+SET @ddl = IF(@tiene_tipo_chat = 0,
+  'ALTER TABLE archivos MODIFY COLUMN tipo ENUM(''recurso_clase'',''tarea_entregada'',''foto_perfil'',''logo_institucion'',''comunicado'',''fondo_personalizado'',''boletin'',''certificado'',''chat_adjunto'',''otro'') NOT NULL DEFAULT ''otro''',
+  'SELECT 1');
+PREPARE chat_adj_6 FROM @ddl; EXECUTE chat_adj_6; DEALLOCATE PREPARE chat_adj_6;
+
+COMMIT;
+
+
+###FILE:36_entregas_archivos.sql
+-- =====================================================================
+-- 36_entregas_archivos.sql
+-- Varios archivos por entrega de tarea (mÃ¡x. 5, validado en Node).
+--   `entregas_tareas.archivo_id` se conserva por compatibilidad con el
+--   esquema anterior (un solo archivo); los archivos nuevos viven en
+--   esta tabla puente y se registran en `archivos`.
+-- No se aplica automÃ¡ticamente: requiere confirmaciÃ³n del usuario.
+-- =====================================================================
+
+USE sia_db;
+
+CREATE TABLE IF NOT EXISTS entregas_archivos (
+  id          CHAR(36) NOT NULL PRIMARY KEY DEFAULT (UUID()),
+  entrega_id  CHAR(36) NOT NULL,
+  archivo_id  CHAR(36) NOT NULL,
+  creado_en   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_entrega_archivo (entrega_id, archivo_id),
+  KEY idx_entregas_archivos_archivo (archivo_id),
+  CONSTRAINT fk_entregas_archivos_entrega FOREIGN KEY (entrega_id)
+    REFERENCES entregas_tareas(id) ON DELETE CASCADE,
+  CONSTRAINT fk_entregas_archivos_archivo FOREIGN KEY (archivo_id)
+    REFERENCES archivos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+###FILE:37_pizarron_persistente.sql
+-- Persistencia del pizarrÃ³n por materia o por curso.
+-- `datos_trazo` conserva el JSON de trazos y texto; los trazos asociados
+-- a sesiones previas se reasignan al pizarrÃ³n persistente de su materia.
+
+USE sia_db;
+
+ALTER TABLE pizarron_trazos
+  MODIFY sesion_clase_id CHAR(36) NULL,
+  ADD COLUMN docente_materia_id CHAR(36) NULL AFTER sesion_clase_id,
+  ADD COLUMN grupo_id CHAR(36) NULL AFTER docente_materia_id,
+  ADD COLUMN orden BIGINT UNSIGNED NOT NULL AUTO_INCREMENT UNIQUE AFTER datos_trazo,
+  ADD INDEX idx_pizarron_materia_orden (docente_materia_id, orden),
+  ADD INDEX idx_pizarron_grupo_orden (grupo_id, orden),
+  ADD CONSTRAINT fk_pizarron_trazo_materia
+    FOREIGN KEY (docente_materia_id) REFERENCES docentes_materias(id) ON DELETE CASCADE,
+  ADD CONSTRAINT fk_pizarron_trazo_grupo
+    FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE;
+
+UPDATE pizarron_trazos pt
+JOIN sesiones_clase sc ON sc.id = pt.sesion_clase_id
+SET pt.docente_materia_id = sc.docente_materia_id
+WHERE pt.sesion_clase_id IS NOT NULL;
+
+
+###FILE:38_asistencia_por_clase.sql
+USE sia_db;
+
+ALTER TABLE asistencia_dia
+  ADD COLUMN clase_id CHAR(36) NULL AFTER fecha,
+  DROP INDEX uq_asistencia_dia_grupo_estudiante_fecha,
+  ADD UNIQUE KEY uq_asistencia_dia_grupo_estudiante_fecha_clase
+    (grupo_id, estudiante_id, fecha, clase_id),
+  ADD KEY idx_asistencia_dia_clase_fecha (clase_id, fecha),
+  ADD CONSTRAINT fk_asistencia_dia_clase FOREIGN KEY (clase_id)
+    REFERENCES horarios (id) ON DELETE SET NULL;
+
+
+###FILE:39_plan_estudio.sql
+-- Unifica actividades ponderadas y tareas dentro del plan de estudio.
+-- Las tareas anteriores se conservan y se migran como actividades sin porcentaje.
+
+USE sia_db;
+
+ALTER TABLE plan_evaluacion_items
+  MODIFY COLUMN peso_pct DECIMAL(5,2) NULL;
+
+ALTER TABLE tareas
+  ADD COLUMN plan_item_id CHAR(36) NULL AFTER periodo_id,
+  ADD COLUMN archivo_id CHAR(36) NULL AFTER plan_item_id,
+  ADD COLUMN permitir_tardias BOOLEAN NOT NULL DEFAULT TRUE AFTER archivo_id,
+  ADD COLUMN recibir_entregas BOOLEAN NOT NULL DEFAULT TRUE AFTER permitir_tardias,
+  ADD UNIQUE KEY uq_tareas_plan_item (plan_item_id),
+  ADD KEY idx_tareas_archivo (archivo_id),
+  ADD CONSTRAINT fk_tareas_plan_item FOREIGN KEY (plan_item_id)
+    REFERENCES plan_evaluacion_items(id) ON DELETE SET NULL,
+  ADD CONSTRAINT fk_tareas_archivo FOREIGN KEY (archivo_id)
+    REFERENCES archivos(id) ON DELETE SET NULL;
+
+ALTER TABLE entregas_tareas
+  ADD COLUMN entrega_tarde BOOLEAN NOT NULL DEFAULT FALSE AFTER estado;
+
+UPDATE entregas_tareas
+SET entrega_tarde = TRUE
+WHERE estado = 'tarde';
+
+CREATE TEMPORARY TABLE _plan_estudio_tareas_migracion (
+  tarea_id CHAR(36) NOT NULL PRIMARY KEY,
+  plan_item_id CHAR(36) NOT NULL
+);
+
+INSERT INTO _plan_estudio_tareas_migracion (tarea_id, plan_item_id)
+SELECT id, UUID() FROM tareas;
+
+INSERT INTO plan_evaluacion_items (id, materia_id, periodo_id, nombre, peso_pct, orden)
+SELECT migracion.plan_item_id, tarea.materia_id, tarea.periodo_id,
+       LEFT(tarea.titulo, 150), NULL, 0
+FROM tareas tarea
+JOIN _plan_estudio_tareas_migracion migracion ON migracion.tarea_id = tarea.id;
+
+UPDATE tareas tarea
+JOIN _plan_estudio_tareas_migracion migracion ON migracion.tarea_id = tarea.id
+SET tarea.plan_item_id = migracion.plan_item_id;
+
+DROP TEMPORARY TABLE _plan_estudio_tareas_migracion;
+
+
+###FILE:40_notificaciones_destino.sql
+-- Guarda el destino de las notificaciones vinculadas a actividades.
+USE sia_db;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'sia_db' AND table_name = 'notificaciones' AND column_name = 'materia_id');
+SET @sql := IF(@c = 0,
+  'ALTER TABLE notificaciones ADD COLUMN materia_id CHAR(36) NULL AFTER ref_tabla',
+  'DO (SELECT 1)');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'sia_db' AND table_name = 'notificaciones' AND column_name = 'grupo_id');
+SET @sql := IF(@c = 0,
+  'ALTER TABLE notificaciones ADD COLUMN grupo_id CHAR(36) NULL AFTER materia_id',
+  'DO (SELECT 1)');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'sia_db' AND table_name = 'notificaciones' AND column_name = 'actividad_id');
+SET @sql := IF(@c = 0,
+  'ALTER TABLE notificaciones ADD COLUMN actividad_id CHAR(36) NULL AFTER grupo_id',
+  'DO (SELECT 1)');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+
+###FILE:41_tareas_fecha_hora.sql
+USE sia_db;
+
+ALTER TABLE tareas
+  MODIFY COLUMN fecha_entrega DATETIME NOT NULL;
+
+UPDATE tareas
+SET fecha_entrega = CONCAT(DATE_FORMAT(fecha_entrega, '%Y-%m-%d'), ' 23:59:59');
+
+
+###FILE:42_chat_mensajes_eliminar.sql
+-- =====================================================================
+-- 42_chat_mensajes_eliminar.sql
+-- Eliminar / ocultar mensajes en la mensajerÃ­a directa.
+--  - chat_mensajes.eliminado: mensaje eliminado para todos.
+--  - chat_mensajes.eliminado_por / eliminado_at: auditorÃ­a del borrado.
+--  - chat_mensajes_ocultos: mensajes ocultos solo para un usuario.
+-- =====================================================================
+
+USE sia_db;
+
+START TRANSACTION;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'sia_db' AND table_name = 'chat_mensajes' AND column_name = 'eliminado');
+SET @sql := IF(@c = 0,
+  'ALTER TABLE chat_mensajes ADD COLUMN eliminado TINYINT(1) NOT NULL DEFAULT 0 AFTER leido',
+  'DO (SELECT 1)');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'sia_db' AND table_name = 'chat_mensajes' AND column_name = 'eliminado_por');
+SET @sql := IF(@c = 0,
+  'ALTER TABLE chat_mensajes ADD COLUMN eliminado_por CHAR(36) NULL AFTER eliminado',
+  'DO (SELECT 1)');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.columns
+           WHERE table_schema = 'sia_db' AND table_name = 'chat_mensajes' AND column_name = 'eliminado_at');
+SET @sql := IF(@c = 0,
+  'ALTER TABLE chat_mensajes ADD COLUMN eliminado_at DATETIME NULL AFTER eliminado_por',
+  'DO (SELECT 1)');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
+           WHERE CONSTRAINT_SCHEMA = 'sia_db' AND TABLE_NAME = 'chat_mensajes'
+             AND CONSTRAINT_NAME = 'fk_chat_mensajes_eliminado_por');
+SET @sql := IF(@c = 0,
+  'ALTER TABLE chat_mensajes ADD CONSTRAINT fk_chat_mensajes_eliminado_por FOREIGN KEY (eliminado_por) REFERENCES usuarios(id) ON DELETE SET NULL',
+  'DO (SELECT 1)');
+PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
+
+CREATE TABLE IF NOT EXISTS chat_mensajes_ocultos (
+    mensaje_id CHAR(36) NOT NULL,
+    usuario_id CHAR(36) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (mensaje_id, usuario_id),
+    KEY idx_chat_oculto_usuario (usuario_id),
+    CONSTRAINT fk_chat_oculto_mensaje FOREIGN KEY (mensaje_id) REFERENCES chat_mensajes(id) ON DELETE CASCADE,
+    CONSTRAINT fk_chat_oculto_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+COMMIT;
+
+
+###FILE:43_aislamiento_grupo_materia.sql
+-- 43_aislamiento_grupo_materia.sql
+-- Aísla datos académicos por (grupo_id, materia_id/contexto de curso).
+-- Agrega grupo_id donde falta, rellena desde datos existentes y reporta
+-- filas que no pudieron asociarse de forma segura. No borra datos.
+
+USE sia_db;
+SET SESSION sql_mode = REPLACE(@@sql_mode, 'ANSI_QUOTES', '');
+
+-- plan_evaluacion_items.grupo_id
+SET @has := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'plan_evaluacion_items' AND COLUMN_NAME = 'grupo_id');
+SET @ddl := IF(@has = 0,
+  "ALTER TABLE plan_evaluacion_items
+     ADD COLUMN grupo_id CHAR(36) NULL AFTER materia_id,
+     ADD KEY idx_plan_grupo (grupo_id),
+     ADD CONSTRAINT fk_plan_items_grupo FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE",
+  "SELECT 'plan_evaluacion_items.grupo_id ya existe'");
+PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- 1) desde tareas vinculadas al ítem
+UPDATE plan_evaluacion_items pi
+JOIN tareas t ON t.plan_item_id = pi.id AND t.grupo_id IS NOT NULL
+SET pi.grupo_id = t.grupo_id
+WHERE pi.grupo_id IS NULL;
+
+-- 2) materia específica de un grupo
+UPDATE plan_evaluacion_items pi
+JOIN materias m ON m.id = pi.materia_id AND m.grupo_id IS NOT NULL
+SET pi.grupo_id = m.grupo_id
+WHERE pi.grupo_id IS NULL;
+
+-- 3) materia en un único curso vinculado
+UPDATE plan_evaluacion_items pi
+JOIN (
+  SELECT mc.materia_id, MIN(mc.grupo_id) AS grupo_id
+  FROM materias_curso mc
+  GROUP BY mc.materia_id
+  HAVING COUNT(DISTINCT mc.grupo_id) = 1
+) mc ON mc.materia_id = pi.materia_id
+SET pi.grupo_id = mc.grupo_id
+WHERE pi.grupo_id IS NULL;
+
+SELECT 'plan_evaluacion_items_sin_grupo' AS diagnostico, COUNT(*) AS filas
+FROM plan_evaluacion_items WHERE grupo_id IS NULL;
+
+-- notas.grupo_id
+SET @has := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notas' AND COLUMN_NAME = 'grupo_id');
+SET @ddl := IF(@has = 0,
+  "ALTER TABLE notas
+     ADD COLUMN grupo_id CHAR(36) NULL AFTER materia_id,
+     ADD KEY idx_notas_grupo (grupo_id),
+     ADD KEY idx_notas_est_mat_per_grupo (estudiante_id, materia_id, periodo_id, grupo_id),
+     ADD CONSTRAINT fk_notas_grupo FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE",
+  "SELECT 'notas.grupo_id ya existe'");
+PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- desde ítem del plan/tarea
+UPDATE notas n
+JOIN plan_evaluacion_items pi ON pi.id = n.plan_item_id
+SET n.grupo_id = COALESCE(pi.grupo_id, n.grupo_id)
+WHERE n.grupo_id IS NULL;
+
+UPDATE notas n
+JOIN tareas t ON t.plan_item_id = n.plan_item_id AND t.grupo_id IS NOT NULL
+SET n.grupo_id = t.grupo_id
+WHERE n.grupo_id IS NULL;
+
+-- matrícula activa del estudiante en curso que contiene la materia
+UPDATE notas n
+JOIN matriculas mt ON mt.estudiante_id = n.estudiante_id AND mt.estado = 'activa'
+JOIN materias m ON m.id = n.materia_id
+LEFT JOIN materias_curso mc ON mc.materia_id = m.id AND mc.grupo_id = mt.grupo_id
+SET n.grupo_id = mt.grupo_id
+WHERE n.grupo_id IS NULL
+  AND (m.grupo_id = mt.grupo_id OR mc.materia_id IS NOT NULL);
+
+-- por docente de la nota asignado en un único grupo para esa materia/periodo
+UPDATE notas n
+JOIN (
+  SELECT dm.docente_id, dm.materia_id, dm.periodo_id, MIN(COALESCE(dm.grupo_id, m.grupo_id, mc.grupo_id)) AS grupo_id
+  FROM docentes_materias dm
+  JOIN materias m ON m.id = dm.materia_id
+  LEFT JOIN materias_curso mc ON mc.materia_id = m.id
+  GROUP BY dm.docente_id, dm.materia_id, dm.periodo_id
+  HAVING COUNT(DISTINCT COALESCE(dm.grupo_id, m.grupo_id, mc.grupo_id)) = 1
+) dm ON dm.docente_id = n.docente_id AND dm.materia_id = n.materia_id AND dm.periodo_id = n.periodo_id
+SET n.grupo_id = dm.grupo_id
+WHERE n.grupo_id IS NULL AND dm.grupo_id IS NOT NULL;
+
+SELECT 'notas_sin_grupo' AS diagnostico, COUNT(*) AS filas
+FROM notas WHERE grupo_id IS NULL;
+
+-- entregas_tareas.grupo_id y materia_id (heredadas de tarea)
+SET @has := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'entregas_tareas' AND COLUMN_NAME = 'grupo_id');
+SET @ddl := IF(@has = 0,
+  "ALTER TABLE entregas_tareas
+     ADD COLUMN grupo_id CHAR(36) NULL AFTER tarea_id,
+     ADD COLUMN materia_id CHAR(36) NULL AFTER grupo_id,
+     ADD KEY idx_entregas_grupo_materia (grupo_id, materia_id),
+     ADD KEY idx_entregas_tarea_estudiante_grupo (tarea_id, estudiante_id, grupo_id),
+     ADD CONSTRAINT fk_entregas_grupo FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE,
+     ADD CONSTRAINT fk_entregas_materia FOREIGN KEY (materia_id) REFERENCES materias(id) ON DELETE CASCADE",
+  "SELECT 'entregas_tareas.grupo_id/materia_id ya existen'");
+PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+
+UPDATE entregas_tareas e
+JOIN tareas t ON t.id = e.tarea_id
+SET e.grupo_id = t.grupo_id,
+    e.materia_id = t.materia_id
+WHERE e.grupo_id IS NULL OR e.materia_id IS NULL;
+
+SELECT 'entregas_tareas_sin_grupo_o_materia' AS diagnostico, COUNT(*) AS filas
+FROM entregas_tareas WHERE grupo_id IS NULL OR materia_id IS NULL;
+
+-- entregas_archivos.grupo_id y materia_id (heredadas de entrega/tarea)
+SET @has := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'entregas_archivos' AND COLUMN_NAME = 'grupo_id');
+SET @ddl := IF(@has = 0,
+  "ALTER TABLE entregas_archivos
+     ADD COLUMN grupo_id CHAR(36) NULL AFTER entrega_id,
+     ADD COLUMN materia_id CHAR(36) NULL AFTER grupo_id,
+     ADD KEY idx_entregas_archivos_grupo_materia (grupo_id, materia_id),
+     ADD CONSTRAINT fk_entregas_archivos_grupo FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE,
+     ADD CONSTRAINT fk_entregas_archivos_materia FOREIGN KEY (materia_id) REFERENCES materias(id) ON DELETE CASCADE",
+  "SELECT 'entregas_archivos.grupo_id/materia_id ya existen'");
+PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+
+UPDATE entregas_archivos ea
+JOIN entregas_tareas e ON e.id = ea.entrega_id
+JOIN tareas t ON t.id = e.tarea_id
+SET ea.grupo_id = COALESCE(e.grupo_id, t.grupo_id),
+    ea.materia_id = COALESCE(e.materia_id, t.materia_id)
+WHERE ea.grupo_id IS NULL OR ea.materia_id IS NULL;
+
+SELECT 'entregas_archivos_sin_grupo_o_materia' AS diagnostico, COUNT(*) AS filas
+FROM entregas_archivos WHERE grupo_id IS NULL OR materia_id IS NULL;
+
+-- asistencia legacy (por materia/fecha) sin grupo
+SET @has := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'asistencia' AND COLUMN_NAME = 'grupo_id');
+SET @ddl := IF(@has = 0,
+  "ALTER TABLE asistencia
+     ADD COLUMN grupo_id CHAR(36) NULL AFTER materia_id,
+     ADD KEY idx_asistencia_grupo_materia (grupo_id, materia_id),
+     ADD CONSTRAINT fk_asistencia_grupo FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE",
+  "SELECT 'asistencia.grupo_id ya existe'");
+PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+
+-- matrícula activa del estudiante en curso que contiene la materia
+UPDATE asistencia a
+JOIN matriculas mt ON mt.estudiante_id = a.estudiante_id AND mt.estado = 'activa'
+JOIN materias m ON m.id = a.materia_id
+LEFT JOIN materias_curso mc ON mc.materia_id = m.id AND mc.grupo_id = mt.grupo_id
+SET a.grupo_id = mt.grupo_id
+WHERE a.grupo_id IS NULL
+  AND (m.grupo_id = mt.grupo_id OR mc.materia_id IS NOT NULL);
+
+-- docente asignado a materia en único grupo
+UPDATE asistencia a
+JOIN (
+  SELECT dm.docente_id, dm.materia_id, MIN(COALESCE(dm.grupo_id, m.grupo_id, mc.grupo_id)) AS grupo_id
+  FROM docentes_materias dm
+  JOIN materias m ON m.id = dm.materia_id
+  LEFT JOIN materias_curso mc ON mc.materia_id = m.id
+  GROUP BY dm.docente_id, dm.materia_id
+  HAVING COUNT(DISTINCT COALESCE(dm.grupo_id, m.grupo_id, mc.grupo_id)) = 1
+) dm ON dm.docente_id = a.docente_id AND dm.materia_id = a.materia_id
+SET a.grupo_id = dm.grupo_id
+WHERE a.grupo_id IS NULL AND dm.grupo_id IS NOT NULL;
+
+SELECT 'asistencia_sin_grupo' AS diagnostico, COUNT(*) AS filas
+FROM asistencia WHERE grupo_id IS NULL;
+
+-- sesiones_clase.grupo_id (derivado de docentes_materias/materia)
+SET @has := (SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sesiones_clase' AND COLUMN_NAME = 'grupo_id');
+SET @ddl := IF(@has = 0,
+  "ALTER TABLE sesiones_clase
+     ADD COLUMN grupo_id CHAR(36) NULL AFTER docente_materia_id,
+     ADD KEY idx_sesion_grupo (grupo_id),
+     ADD CONSTRAINT fk_sesion_grupo FOREIGN KEY (grupo_id) REFERENCES grupos(id) ON DELETE CASCADE",
+  "SELECT 'sesiones_clase.grupo_id ya existe'");
+PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+
+UPDATE sesiones_clase sc
+JOIN docentes_materias dm ON dm.id = sc.docente_materia_id
+LEFT JOIN materias m ON m.id = dm.materia_id
+SET sc.grupo_id = COALESCE(dm.grupo_id, m.grupo_id, sc.grupo_id)
+WHERE sc.grupo_id IS NULL;
+
+SELECT 'sesiones_clase_sin_grupo' AS diagnostico, COUNT(*) AS filas
+FROM sesiones_clase WHERE grupo_id IS NULL;
+
+

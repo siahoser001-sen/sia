@@ -843,6 +843,26 @@ var miniFondos = '';
     <div id="listaMateriasDictadasDirector" style="padding:0 1.4rem 0.6rem">
       <div class="empty">Cargando...</div>
     </div>
+    <div id="detalleMateriaInlineDirector" style="display:none;padding:0 1.4rem 1.2rem;scroll-margin-top:1rem">
+      <div style="border-top:1px solid var(--glass-border);padding-top:1rem">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.6rem">
+          <div>
+            <div class="card-titulo" id="detalleMateriaInlineNombre" style="font-size:1rem">—</div>
+            <div class="card-sub" style="margin:0">Fallas y promedio por estudiante, dentro del periodo actual</div>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+            <button class="btn btn-primary btn-sm" onclick="abrirModalPlan()">Plan de estudio</button>
+            <button class="btn btn-ghost btn-sm" onclick="cerrarDetalleMateriaInlineDirector()">Cerrar</button>
+          </div>
+        </div>
+        <div class="tabla-wrap" style="padding:0 0 0.25rem">
+          <table>
+            <thead><tr><th>Estudiante</th><th>Fallas</th><th>Promedio</th></tr></thead>
+            <tbody id="tbodyDetalleMateriaInlineDirector"><tr><td colspan="3" class="empty">Selecciona una materia.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Horario de mi curso (solo director): asigna materias por hora usando
@@ -2439,9 +2459,7 @@ async function cargarMisMaterias() {
   }
 }
 
-/* ══════════════════════════════════
-   DETALLE DE UNA MATERIA (fallas/promedio de sus estudiantes)
-══════════════════════════════════ */
+/* Detalle de una materia (fallas/promedio de sus estudiantes) */
 async function abrirVistaMateria(materiaId, nombreCompleto, grupoId) {
   materiaOrigenCurso = document.getElementById('cardMateriasDictadasDirector').style.display === ''
     ? 'director'
@@ -2450,20 +2468,37 @@ async function abrirVistaMateria(materiaId, nombreCompleto, grupoId) {
       : null;
   materiaActualId = materiaId;
   materiaActualGrupoId = grupoId || null;
-  document.getElementById('cardMisMaterias').style.display = 'none';
-  document.getElementById('cardCursoDictado').style.display = 'none';
-  document.getElementById('cardMateriasDictadasDirector').style.display = 'none';
-  document.getElementById('cardDetalleMateria').style.display = '';
-  document.getElementById('detalleMateriaNombre').textContent = nombreCompleto;
 
-  const tbody = document.getElementById('tbodyDetalleMateria');
+  const inlineDirector = materiaOrigenCurso === 'director';
+  document.getElementById('cardMisMaterias').style.display = 'none';
+  if (inlineDirector) {
+    // Un solo contenedor inline: se reemplaza al cambiar de materia (sin ocultar la lista).
+    document.getElementById('cardCursoDictado').style.display = '';
+    document.getElementById('cardMateriasDictadasDirector').style.display = '';
+    document.getElementById('cardDetalleMateria').style.display = 'none';
+  } else {
+    document.getElementById('cardCursoDictado').style.display = 'none';
+    document.getElementById('cardMateriasDictadasDirector').style.display = 'none';
+    document.getElementById('cardDetalleMateria').style.display = '';
+  }
+
+  const nombreEl = document.getElementById(inlineDirector ? 'detalleMateriaInlineNombre' : 'detalleMateriaNombre');
+  const tbody = document.getElementById(inlineDirector ? 'tbodyDetalleMateriaInlineDirector' : 'tbodyDetalleMateria');
+  const panel = inlineDirector ? document.getElementById('detalleMateriaInlineDirector') : null;
+  nombreEl.textContent = nombreCompleto;
+  if (inlineDirector) {
+    panel.style.display = '';
+    renderMateriasDictadasDirector();
+  }
+
   tbody.innerHTML = '<tr><td colspan="3" class="empty">Cargando...</td></tr>';
   try {
+    // Siempre recargar del servidor (sin caché), usando grupo + materia.
     const url = new URL(`${API}/api/resumen/materia/${materiaId}`);
     if (materiaActualGrupoId) url.searchParams.set('grupo_id', materiaActualGrupoId);
-    const res  = await fetch(url, { headers });
+    const res  = await fetch(url, { headers, cache: 'no-store' });
     const data = await res.json();
-    if (!data.ok || !data.estudiantes.length) {
+    if (!res.ok || !data.ok || !Array.isArray(data.estudiantes) || !data.estudiantes.length) {
       tbody.innerHTML = '<tr><td colspan="3" class="empty">Todavía no hay estudiantes matriculados en el curso de esta materia.</td></tr>';
       return;
     }
@@ -2476,7 +2511,20 @@ async function abrirVistaMateria(materiaId, nombreCompleto, grupoId) {
   } catch (err) {
     tbody.innerHTML = '<tr><td colspan="3" class="empty">Error de conexión con el servidor.</td></tr>';
     console.error(err);
+  } finally {
+    if (inlineDirector && panel) {
+      requestAnimationFrame(() => panel.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
   }
+}
+
+function cerrarDetalleMateriaInlineDirector() {
+  materiaActualId = null;
+  materiaActualGrupoId = null;
+  materiaOrigenCurso = null;
+  const panel = document.getElementById('detalleMateriaInlineDirector');
+  if (panel) panel.style.display = 'none';
+  renderMateriasDictadasDirector();
 }
 
 function volverAVistaMaterias() {
@@ -2539,27 +2587,33 @@ function renderMateriasDictadasDirector() {
   const codigo = misCursosCache.find(c => c.grupo_id === grupoId)?.codigo || 'Curso';
   const materias = MIS_MATERIAS.filter(m => m.grupo_id === grupoId);
   const cont = document.getElementById('listaMateriasDictadasDirector');
-  cont.innerHTML = materias.length
-    ? materias.map(m => {
-        const nombre = `${m.materia} — ${codigo}`;
-        return `
-        <div onclick="abrirVistaMateria('${m.materia_id}', '${SIAarg(nombre)}', '${m.grupo_id}')"
-             style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.10);border-radius:10px;padding:10px 14px;margin-bottom:6px;transition:background .15s"
-             onmouseover="this.style.background='rgba(255,255,255,0.10)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
-          <div>
-            <div style="font-weight:700;font-size:0.9rem">${m.materia}</div>
-            <div style="font-size:0.74rem;color:var(--text-2)">${codigo} · clic para ver fallas y promedio</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:0.5rem">
-            ${botonPizarronMateria(m)}
-            ${botonVideollamadaMateria(m)}
-            <span style="color:var(--text-3)">›</span>
-          </div>
-        </div>`;
-      }).join('')
-    : '<div class="empty">No dictas materias en este curso.</div>';
+  const detalle = document.getElementById('detalleMateriaInlineDirector');
+  if (!materias.length) {
+    cont.innerHTML = '<div class="empty">No dictas materias en este curso.</div>';
+    if (detalle) detalle.style.display = 'none';
+    return;
+  }
+  cont.innerHTML = materias.map(m => {
+    const nombre = `${m.materia} — ${codigo}`;
+    const seleccionada = String(materiaActualId) === String(m.materia_id) && String(materiaActualGrupoId || '') === String(m.grupo_id || '');
+    const bg = seleccionada ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.05)';
+    const bd = seleccionada ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.10)';
+    return `
+      <div data-materia-id="${m.materia_id}" onclick="abrirVistaMateria('${m.materia_id}', '${SIAarg(nombre)}', '${m.grupo_id}')"
+           style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 14px;margin-bottom:6px;transition:background .15s"
+           onmouseover="this.style.background='rgba(255,255,255,0.12)'" onmouseout="this.style.background='${bg}'">
+        <div>
+          <div style="font-weight:700;font-size:0.9rem">${m.materia}</div>
+          <div style="font-size:0.74rem;color:var(--text-2)">${codigo} · clic para ver fallas y promedio</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.5rem">
+          ${botonPizarronMateria(m)}
+          ${botonVideollamadaMateria(m)}
+          <span style="color:var(--text-3)">›</span>
+        </div>
+      </div>`;
+  }).join('');
 }
-
 // Horario de solo lectura: usa el MISMO endpoint que el administrador,
 // así que refleja exactamente lo que carga (y edita) el admin.
 async function cargarHorarioCursoDictado(grupoId) {

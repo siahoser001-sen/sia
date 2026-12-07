@@ -27,6 +27,7 @@ const {
   puedeVerEntregas,
   archivosDeEntrega,
   contarArchivosEntrega,
+  tareaDelGrupoMateria,
 } = require('../utils/tareas-entrega.util');
 
 const RAIZ_ENTREGAS = path.resolve(__dirname, '../../storage_privado/entregas-tareas');
@@ -52,7 +53,7 @@ exports.subir = async (req, res) => {
   let conn;
   try {
     const tarea = await obtenerTarea(id);
-    if (!tarea) {
+    if (!tarea || !(await tareaDelGrupoMateria(tarea, req.query.materia_id || tarea.materia_id, req.query.grupo_id || tarea.grupo_id))) {
       await limpiarArchivosTemporales(archivos);
       return res.status(404).json({ ok: false, mensaje: 'Tarea no encontrada.' });
     }
@@ -92,9 +93,9 @@ exports.subir = async (req, res) => {
 
     const [entregas] = await conn.query(
       `SELECT id, estado, entrega_tarde FROM entregas_tareas
-       WHERE tarea_id = ? AND estudiante_id = ?
+       WHERE tarea_id = ? AND estudiante_id = ? AND grupo_id = ? AND materia_id = ?
        FOR UPDATE`,
-      [id, req.usuario.id]
+      [id, req.usuario.id, tarea.grupo_id, tarea.materia_id]
     );
 
     let entregaId;
@@ -114,9 +115,9 @@ exports.subir = async (req, res) => {
     } else {
       entregaId = randomUUID();
       await conn.query(
-        `INSERT INTO entregas_tareas (id, tarea_id, estudiante_id, estado, entrega_tarde, fecha_entrega)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [entregaId, id, req.usuario.id, estado, tardia, ahora]
+        `INSERT INTO entregas_tareas (id, tarea_id, grupo_id, materia_id, estudiante_id, estado, entrega_tarde, fecha_entrega)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [entregaId, id, tarea.grupo_id, tarea.materia_id, req.usuario.id, estado, tardia, ahora]
       );
     }
 
@@ -187,14 +188,16 @@ exports.eliminar = async (req, res) => {
   const { id, archivoId } = req.params;
   let conn;
   try {
+    const tarea = await obtenerTarea(id);
+    if (!tarea) return res.status(404).json({ ok: false, mensaje: 'Tarea no encontrada.' });
     const [rows] = await pool.query(
       `SELECT ea.id AS puente_id, ar.ruta_storage,
               e.id AS entrega_id, e.estado, e.estudiante_id
        FROM entregas_archivos ea
        JOIN archivos ar ON ar.id = ea.archivo_id
        JOIN entregas_tareas e ON e.id = ea.entrega_id
-       WHERE e.tarea_id = ? AND ea.archivo_id = ?`,
-      [id, archivoId]
+       WHERE e.tarea_id = ? AND e.grupo_id = ? AND e.materia_id = ? AND ea.archivo_id = ?`,
+      [id, tarea.grupo_id, tarea.materia_id, archivoId]
     );
     if (!rows.length) {
       return res.status(404).json({ ok: false, mensaje: 'Archivo no encontrado en esta entrega.' });
@@ -247,6 +250,8 @@ exports.eliminar = async (req, res) => {
 exports.descargar = async (req, res) => {
   const { id, archivoId } = req.params;
   try {
+    const tarea = await obtenerTarea(id);
+    if (!tarea) return res.status(404).json({ ok: false, mensaje: 'Tarea no encontrada.' });
     const [rows] = await pool.query(
       `SELECT ar.id, ar.nombre_original, ar.ruta_storage,
               e.estudiante_id, t.id AS tarea_id, t.materia_id, t.grupo_id
@@ -254,8 +259,8 @@ exports.descargar = async (req, res) => {
        JOIN archivos ar ON ar.id = ea.archivo_id
        JOIN entregas_tareas e ON e.id = ea.entrega_id
        JOIN tareas t ON t.id = e.tarea_id
-       WHERE t.id = ? AND ea.archivo_id = ?`,
-      [id, archivoId]
+       WHERE t.id = ? AND e.grupo_id = ? AND e.materia_id = ? AND ea.archivo_id = ?`,
+      [id, tarea.grupo_id, tarea.materia_id, archivoId]
     );
     if (!rows.length) {
       return res.status(404).json({ ok: false, mensaje: 'Archivo no encontrado.' });
