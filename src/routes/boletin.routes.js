@@ -1,7 +1,7 @@
 // ============================================================
 //  boletin.routes.js
 //  Montado en /api/boletines
-//  El permiso fino (director del curso, docente que dicta ahí,
+//  El permiso fino (director del grado, docente que dicta ahí,
 //  admin/superadmin, o estudiante/acudiente con vínculo directo
 //  para informes anuales e historial) se valida dentro del
 //  controller porque depende de datos, no solo del rol.

@@ -13,7 +13,7 @@ exports.listarNotificaciones = async (req, res) => {
     const [rows] = await pool.query(
       `SELECT n.id, n.tipo, n.titulo, n.mensaje, n.leida, n.ref_id, n.ref_tabla, n.created_at,
               COALESCE(n.materia_id, t.materia_id) AS materia_id,
-              COALESCE(n.grupo_id, t.grupo_id) AS grupo_id,
+              COALESCE(n.grado_id, t.grado_id) AS grado_id,
               COALESCE(n.actividad_id, t.id,
                 CASE WHEN n.ref_tabla IN ('tareas', 'entregas_tareas') THEN n.ref_id END) AS actividad_id,
               CASE WHEN t.docente_id IS NOT NULL AND t.docente_id = g.director_id THEN 1 ELSE 0 END
@@ -22,7 +22,7 @@ exports.listarNotificaciones = async (req, res) => {
        LEFT JOIN tareas t
          ON t.id = COALESCE(n.actividad_id,
            CASE WHEN n.ref_tabla IN ('tareas', 'entregas_tareas') THEN n.ref_id END)
-       LEFT JOIN grupos g ON g.id = COALESCE(n.grupo_id, t.grupo_id)
+       LEFT JOIN grados g ON g.id = COALESCE(n.grado_id, t.grado_id)
        WHERE n.destinatario = ?
        ORDER BY n.created_at DESC
        LIMIT 20`,

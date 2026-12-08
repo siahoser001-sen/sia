@@ -1,10 +1,10 @@
 const pool = require('../config/db');
 const { randomUUID, randomBytes } = require('crypto');
-const { publicarMensajeSistema } = require('../services/chat-curso.service'); // Ronda F (F5)
+const { publicarMensajeSistema } = require('../services/chat-grado.service'); // Ronda F (F5)
 const {
-  condicionDocenteDictaMateriaEnGrupo,
-  materiasConDocentesDeGrupo,
-} = require('../utils/materias-curso.util');
+  condicionDocenteDictaMateriaEnGrado,
+  materiasConDocentesDeGrado,
+} = require('../utils/materias-grado.util');
 
 // ── GET /api/clases/mis-materias (docente) ─────────────────────
 // Devuelve las materias que dicta el docente logueado, con su
@@ -12,14 +12,14 @@ const {
 exports.misMateriasDocente = async (req, res) => {
   try {
     const [rows] = await pool.query(
-      `SELECT dm.id AS docente_materia_id, g.id AS grupo_id, m.id AS materia_id, m.nombre AS materia, g.nombre AS grupo,
-              gr.nombre AS grado, dm.periodo_id
+      `SELECT dm.id AS docente_materia_id, g.id AS grado_id, m.id AS materia_id, m.nombre AS materia, g.numero AS grado,
+              gr.numero AS curso, dm.periodo_id
        FROM docentes_materias dm
        JOIN materias m ON m.id = dm.materia_id
-       JOIN grupos   g ON ${condicionDocenteDictaMateriaEnGrupo('dm', 'm', 'g.id')}
-       JOIN grados   gr ON gr.id = g.grado_id
+       JOIN grados   g ON ${condicionDocenteDictaMateriaEnGrado('dm', 'm', 'g.id')}
+       JOIN cursos   gr ON gr.id = g.curso_id
        WHERE dm.docente_id = ? AND m.activa = TRUE
-       ORDER BY gr.orden, g.nombre, m.nombre`,
+       ORDER BY gr.numero, g.numero, m.nombre`,
       [req.usuario.id]
     );
     return res.json({ ok: true, materias: rows });
@@ -31,39 +31,39 @@ exports.misMateriasDocente = async (req, res) => {
 
 // ── GET /api/clases/mis-materias-estudiante (estudiante) ──────
 // Devuelve las materias del estudiante según su matrícula activa
-// del grupo actual, con docente opcional para cada materia del curso.
+// del grado actual, con docente opcional para cada materia del grado.
 exports.misMateriasEstudiante = async (req, res) => {
   try {
     const [matriculas] = await pool.query(
-      `SELECT grupo_id FROM matriculas
+      `SELECT grado_id FROM matriculas
        WHERE estudiante_id = ? AND estado = 'activa'
        LIMIT 1`,
       [req.usuario.id]
     );
     if (!matriculas.length) {
-      return res.json({ ok: true, materias: [], curso: null, companeros: [], planItems: [] });
+      return res.json({ ok: true, materias: [], grado: null, companeros: [], planItems: [] });
     }
 
-    const grupoId = matriculas[0].grupo_id;
-    const [rows, cursos, companeros] = await Promise.all([
-      materiasConDocentesDeGrupo(pool, grupoId),
+    const gradoId = matriculas[0].grado_id;
+    const [rows, grados, companeros] = await Promise.all([
+      materiasConDocentesDeGrado(pool, gradoId),
       pool.query(
-        `SELECT g.id AS grupo_id, g.nombre AS grupo, gr.nombre AS grado,
+        `SELECT g.id AS grado_id, g.numero AS grado, gr.numero AS curso,
                 CONCAT_WS(' ', director.nombres, director.apellidos) AS director
-         FROM grupos g
-         JOIN grados gr ON gr.id = g.grado_id
+         FROM grados g
+         JOIN cursos gr ON gr.id = g.curso_id
          LEFT JOIN usuarios director ON director.id = g.director_id
          WHERE g.id = ?`,
-        [grupoId]
+        [gradoId]
       ).then(([resultado]) => resultado),
       pool.query(
         `SELECT DISTINCT u.id, CONCAT_WS(' ', u.nombres, u.apellidos) AS nombre
          FROM matriculas mt
          JOIN usuarios u ON u.id = mt.estudiante_id
-         WHERE mt.grupo_id = ? AND mt.estado = 'activa'
+         WHERE mt.grado_id = ? AND mt.estado = 'activa'
            AND mt.estudiante_id <> ?
          ORDER BY nombre`,
-        [grupoId, req.usuario.id]
+        [gradoId, req.usuario.id]
       ).then(([resultado]) => resultado),
     ]);
     const materiasIds = [...new Set(rows.map(materia => materia.materia_id))];
@@ -74,21 +74,22 @@ exports.misMateriasEstudiante = async (req, res) => {
          FROM plan_evaluacion_items pi
          JOIN materias m ON m.id = pi.materia_id
          WHERE pi.materia_id IN (${materiasIds.map(() => '?').join(',')})
+           AND pi.grado_id = ?
            AND pi.periodo_id IN (
              SELECT pa.id
              FROM periodos_academicos pa
-             JOIN grados gr ON gr.institucion_id = pa.institucion_id
-             JOIN grupos g ON g.grado_id = gr.id
+             JOIN cursos gr ON gr.institucion_id = pa.institucion_id
+             JOIN grados g ON g.curso_id = gr.id
              WHERE g.id = ? AND pa.activo = TRUE
            )
          ORDER BY m.nombre, pi.orden, pi.created_at`,
-        [...materiasIds, grupoId]
+        [...materiasIds, gradoId, gradoId]
       ))[0]
       : [];
     return res.json({
       ok: true,
       materias: rows,
-      curso: cursos[0] || null,
+      grado: grados[0] || null,
       companeros,
       planItems,
     });
@@ -136,7 +137,7 @@ exports.iniciarLlamada = async (req, res) => {
 
     // Verificar que la materia sea del docente que hace la petición
     const [dm] = await conn.query(
-      `SELECT dm.id, dm.grupo_id, m.nombre AS materia
+      `SELECT dm.id, dm.grado_id, m.nombre AS materia
          FROM docentes_materias dm
          JOIN materias m ON m.id = dm.materia_id
         WHERE dm.id = ? AND dm.docente_id = ?`,
@@ -168,11 +169,11 @@ exports.iniciarLlamada = async (req, res) => {
 
     await conn.commit();
 
-    // Chat del curso (Ronda F, F5): el sistema comparte el código de la
-    // videollamada y el enlace directo en el chat del grupo.
-    if (dm[0].grupo_id) {
+    // Chat del grado (Ronda F, F5): el sistema comparte el código de la
+    // videollamada y el enlace directo en el chat del grado.
+    if (dm[0].grado_id) {
       const url = `https://meet.jit.si/${sala}`;
-      await publicarMensajeSistema(dm[0].grupo_id, {
+      await publicarMensajeSistema(dm[0].grado_id, {
         evento: 'videollamada',
         texto: `🎥 El profesor inició una videollamada de ${dm[0].materia}. Entra con el código ${sala}.`,
         datos: { sala, url },
@@ -205,9 +206,9 @@ exports.iniciarLlamada = async (req, res) => {
 exports.finalizarLlamada = async (req, res) => {
   const { docenteMateriaId } = req.params;
   try {
-    // Materia y grupo, para avisar en el chat del curso (Ronda F, F5).
+    // Materia y grado, para avisar en el chat del grado (Ronda F, F5).
     const [info] = await pool.query(
-      `SELECT dm.grupo_id, m.nombre AS materia
+      `SELECT dm.grado_id, m.nombre AS materia
          FROM docentes_materias dm
          JOIN materias m ON m.id = dm.materia_id
         WHERE dm.id = ?`,
@@ -225,8 +226,8 @@ exports.finalizarLlamada = async (req, res) => {
       return res.status(404).json({ ok: false, mensaje: 'No hay llamada activa tuya para esta materia.' });
     }
 
-    if (info.length && info[0].grupo_id) {
-      await publicarMensajeSistema(info[0].grupo_id, {
+    if (info.length && info[0].grado_id) {
+      await publicarMensajeSistema(info[0].grado_id, {
         evento: 'videollamada',
         texto: `⏹ La videollamada de ${info[0].materia} ha terminado.`,
       });

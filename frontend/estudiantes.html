@@ -36,7 +36,6 @@
   html[data-ui-motion="1"] *,html[data-ui-motion="1"] *::before,html[data-ui-motion="1"] *::after{animation:none !important;transition:none !important}
   html[data-ui-density="1"] .main{padding-top:0.6rem;gap:0.7rem}
   html[data-ui-density="1"] .topbar{padding-top:0.5rem;padding-bottom:0.5rem}
-  html[data-ui-density="1"] .sidebar{padding-top:0.8rem;padding-bottom:0.8rem}
   html[data-ui-density="1"] th,html[data-ui-density="1"] td{padding-top:0.2rem !important;padding-bottom:0.2rem !important}
   html[data-ui-density="1"] .modal{padding:1.25rem !important}
   html[data-ui-density="1"] .card-header{margin-bottom:0.5rem}
@@ -52,7 +51,7 @@
   html[data-ui-radius="0"]{--r-sm:3px;--r-md:6px;--r-lg:10px;--r-xl:14px}
   html[data-ui-radius="2"]{--r-sm:10px;--r-md:18px;--r-lg:26px;--r-xl:36px}
   </style>
-  <style>html.shell .sidebar{display:none}html.shell .topbar{display:flex;background:transparent;border:0;box-shadow:none;padding:0 0 0.6rem;justify-content:flex-end;align-items:center}html.shell .topbar>:first-child{display:none}html.shell .main{margin-left:0;padding:1rem;min-height:100vh}html.shell .btn[title="Ajustes y personalización"]{display:none}html.shell #btnFondo{display:none}html.shell .btn[title="Notificaciones"]{display:none}html.shell .btn[onclick="cerrarSesion()"]{display:none}html.shell .sia-fondo{display:none}</style>
+  <style>html.shell .topbar{display:flex;background:transparent;border:0;box-shadow:none;padding:0 0 0.6rem;justify-content:flex-end;align-items:center}html.shell .topbar>:first-child{display:none}html.shell .main{margin-left:0;padding:1rem;min-height:100vh}html.shell .btn[title="Ajustes y personalización"]{display:none}html.shell #btnFondo{display:none}html.shell .btn[title="Notificaciones"]{display:none}html.shell .btn[onclick="cerrarSesion()"]{display:none}html.shell .sia-fondo{display:none}</style>
   <script>if(/[?&]shell=1/.test(location.search))document.documentElement.className+=' shell';</script>
 <style>
   /* SIA · Ajustes y personalización (overlay en todas las páginas) */
@@ -396,108 +395,6 @@ var miniFondos = '';
     }
 
     /* ════════════════════════════════
-       SIDEBAR
-    ════════════════════════════════ */
-    .sidebar {
-      position: fixed; top: 0; left: 0; bottom: 0;
-      width: 230px; z-index: 100;
-      display: flex; flex-direction: column;
-      padding: 1.5rem 1rem;
-      background: var(--sidebar-bg);
-      backdrop-filter: var(--blur-strong);
-      -webkit-backdrop-filter: var(--blur-strong);
-      border-right: 1px solid var(--glass-border);
-    }
-
-    .sidebar-logo {
-      display: flex; align-items: center; gap: 0.75rem;
-      padding: 0.5rem 0.5rem 0;
-      margin-bottom: 0.5rem;
-    }
-    .sidebar-logo img {
-      width: 38px; height: 38px; object-fit: contain;
-      filter: drop-shadow(0 0 8px rgba(147,197,253,0.5));
-    }
-    .logo-fallback {
-      width: 38px; height: 38px; border-radius: 10px;
-      background: linear-gradient(135deg,var(--blue),var(--purple));
-      display: flex; align-items: center; justify-content: center;
-      font-family: var(--font-d); font-weight: 800; font-size: 17px; color: white;
-    }
-    .logo-txt { line-height: 1; }
-    .logo-txt .sigla {
-      font-family: var(--font-d); font-size: 1.5rem; font-weight: 800;
-      background: linear-gradient(135deg, var(--blue-light), #C4B5FD);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-      background-clip: text; letter-spacing: -0.5px;
-    }
-    .logo-txt .rol {
-      font-size: 0.62rem; font-weight: 600; letter-spacing: 0.10em;
-      text-transform: uppercase; color: var(--text-3); margin-top: 1px;
-    }
-    .sidebar-inst {
-      font-size: 0.70rem; color: var(--text-2);
-      padding: 0 0.6rem 1rem; margin-left: 0.4rem;
-      border-bottom: 1px solid var(--glass-border);
-    }
-
-    .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-
-    .nav-section {
-      font-size: 0.60rem; font-weight: 700; letter-spacing: 0.10em;
-      text-transform: uppercase; color: var(--text-3);
-      padding: 1rem 0.6rem 0.4rem;
-    }
-
-    .nav-item {
-      display: flex; align-items: center; gap: 0.65rem;
-      padding: 0.6rem 0.75rem; border-radius: var(--r-md);
-      font-size: 0.84rem; font-weight: 500; color: var(--text-2);
-      cursor: pointer; text-decoration: none;
-      transition: background 150ms, color 150ms;
-      position: relative; white-space: nowrap; overflow: hidden;
-    }
-    .nav-item:hover { background: var(--glass-bg); color: var(--text-1); }
-    .nav-item.activo {
-      background: rgba(59,130,246,0.22);
-      color: var(--blue-light);
-      border: 1px solid rgba(59,130,246,0.30);
-    }
-    .nav-item.activo::before {
-      content: '';
-      position: absolute; left: -16px; top: 50%; transform: translateY(-50%);
-      width: 3px; height: 55%; background: var(--blue); border-radius: 0 2px 2px 0;
-    }
-    .nav-icon { width: 16px; height: 16px; flex-shrink: 0; }
-
-    .sidebar-profile {
-      margin-top: auto;
-      border-top: 1px solid var(--glass-border);
-      padding-top: 1rem;
-      display: flex; align-items: center; gap: 0.65rem;
-      padding: 0.75rem 0.5rem;
-      border-radius: var(--r-md);
-      cursor: pointer;
-      transition: background 150ms;
-    }
-    .sidebar-profile:hover { background: var(--glass-bg); }
-    .avatar-sm {
-      width: 34px; height: 34px; border-radius: var(--r-full);
-      border: 2px solid var(--glass-border);
-      background: rgba(59,130,246,0.25);
-      display: flex; align-items: center; justify-content: center;
-      font-family: var(--font-d); font-weight: 700; font-size: 13px;
-      color: var(--blue-light); flex-shrink: 0; overflow: hidden;
-    }
-    .avatar-sm img { width: 100%; height: 100%; object-fit: cover; }
-    .profile-info { overflow: hidden; }
-    .profile-name {
-      font-size: 0.82rem; font-weight: 600; color: var(--text-1);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .profile-role { font-size: 0.68rem; color: var(--text-3); margin-top: 1px; }
-
-    /* ════════════════════════════════
        MAIN
     ════════════════════════════════ */
     .main {
@@ -642,7 +539,7 @@ var miniFondos = '';
       padding: 0.9rem 1.4rem;
       border-top: 1px solid var(--glass-border);
     }
-    .matricula-controls .grupo-campo { display: flex; flex-direction: column; gap: 0.3rem; }
+    .matricula-controls .grado-campo { display: flex; flex-direction: column; gap: 0.3rem; }
 
     /* ════════════════════════════════
        RESULTADOS DE BÚSQUEDA
@@ -700,88 +597,19 @@ var miniFondos = '';
        RESPONSIVE
     ════════════════════════════════ */
     @media (max-width: 760px) {
-      .sidebar { display: none; }
       .main { margin-left: 0; padding: 1rem; }
     }
   </style>
   <script src="sia-sesion.js"></script>
   <script src="sia-utils.js"></script>
+  <link rel="stylesheet" href="css/sidebar.css">
 </head>
 <body>
+<script src="js/sidebar.js"></script>
 
 <!-- ════════ FONDO ════════ -->
 <div class="sia-fondo" id="siaFondo"></div>
 
-<!-- ════════ SIDEBAR ════════ -->
-<aside class="sidebar">
-
-  <div class="sidebar-logo">
-<img src="static/logo/SIA_LOGO.svg?v=2" id="logoInstImg" alt="SIA"
-         onerror="this.style.display='none'; document.getElementById('logoFb').style.display='flex'" />
-    <div class="logo-fallback" id="logoFb" style="display:none">S</div>
-    <input type="file" id="inputLogoInst" accept="image/jpeg,image/png,image/webp" style="display:none">
-    <div class="logo-txt">
-      <div class="sigla">SIA</div>
-      <div class="rol">Administrador</div>
-    </div>
-  </div>
-  <div class="sidebar-inst" id="sidebarInst">Mi institución</div>
-
-  <nav class="sidebar-nav">
-    <div class="nav-section">Principal</div>
-
-    <a class="nav-item" href="panel-admin.html">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-      </svg>
-      Docentes
-    </a>
-
-    <a class="nav-item" href="academico.html">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 3 3 6 3s6-1 6-3v-5"/>
-      </svg>
-      Gestión académica
-    </a>
-
-    <a class="nav-item activo" href="estudiantes.html">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-      </svg>
-      Estudiantes
-    </a>
-
-    <a class="nav-item" href="acudientes.html">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M14 7h4m-2-2v4"/>
-      </svg>
-      Acudientes
-    </a>
-
-    <a class="nav-item" href="calendario.html">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/>
-      </svg>
-      Calendario
-    </a>
-
-    <a class="nav-item" href="dashboard.html">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
-      </svg>
-      Dashboard
-    </a>
-  </nav>
-
-  <div class="sidebar-profile" id="btnPerfil">
-    <div class="avatar-sm" id="sidebarAvatar">S</div>
-    <div class="profile-info">
-      <div class="profile-name" id="perfilNombre">Admin</div>
-      <div class="profile-role">Ver perfil</div>
-    </div>
-  </div>
-
-</aside>
 
 <!-- ════════ MAIN ════════ -->
 <main class="main">
@@ -789,7 +617,7 @@ var miniFondos = '';
   <div class="glass topbar ani">
     <div>
       <div class="topbar-titulo">Estudiantes</div>
-      <div class="topbar-sub">Consulta los estudiantes por grupo, matrícula, retíralos o trasládalos</div>
+      <div class="topbar-sub">Consulta los estudiantes por grado, matrícula, retíralos o trasládalos</div>
     </div>
     <div class="topbar-actions">
       <button type="button" class="btn btn-ghost btn-icon" title="Ajustes y personalización" onclick="abrirAjustes()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -807,14 +635,14 @@ var miniFondos = '';
     </div>
   </div>
 
-  <!-- Estudiantes por grupo -->
+  <!-- Estudiantes por grado -->
   <div class="glass ani" style="animation-delay:80ms">
     <div class="card-header" style="align-items:center">
       <div>
-        <div class="card-titulo">Estudiantes del grupo</div>
-        <div class="card-sub">Selecciona un grupo para ver y gestionar su matrícula</div>
+        <div class="card-titulo">Estudiantes del grado</div>
+        <div class="card-sub">Selecciona un grado para ver y gestionar su matrícula</div>
       </div>
-      <select class="sia-select" id="grupoSelect" style="min-width:200px" onchange="cambiarGrupo()"></select>
+      <select class="sia-select" id="gradoselect" style="min-width:200px" onchange="cambiarGrado()"></select>
     </div>
 
     <div class="tabla-wrap" style="padding: 0.75rem 0 0.5rem">
@@ -828,8 +656,8 @@ var miniFondos = '';
             <th>Acciones</th>
           </tr>
         </thead>
-<tbody id="tbodyGrupo">
-          <tr><td colspan="5" class="empty">Selecciona un grupo para ver sus estudiantes.</td></tr>
+<tbody id="tbodyGrado">
+          <tr><td colspan="5" class="empty">Selecciona un grado para ver sus estudiantes.</td></tr>
         </tbody>
       </table>
     </div>
@@ -840,7 +668,7 @@ var miniFondos = '';
     <div class="card-header" style="align-items:center">
       <div>
         <div class="card-titulo">Matricular un estudiante</div>
-        <div class="card-sub">Busca por documento o nombre a un estudiante ya registrado y asígnalo a un grupo</div>
+        <div class="card-sub">Busca por documento o nombre a un estudiante ya registrado y asígnalo a un grado</div>
       </div>
     </div>
 
@@ -854,11 +682,11 @@ var miniFondos = '';
     </div>
 
     <div class="matricula-controls" id="matriculaControls" style="display:none">
-      <div class="grupo-campo">
-        <span class="campo-label">Grupo de destino</span>
-        <select class="sia-select" id="matriculaGrupo" style="min-width:180px"></select>
+      <div class="grado-campo">
+        <span class="campo-label">Grado de destino</span>
+        <select class="sia-select" id="matriculaGrado" style="min-width:180px"></select>
       </div>
-      <div class="grupo-campo">
+      <div class="grado-campo">
         <span class="campo-label">Año lectivo</span>
         <input class="sia-input" id="matriculaAnio" type="number" style="width:110px" />
       </div>
@@ -871,8 +699,8 @@ var miniFondos = '';
 <div class="overlay" id="overlayTraslado">
   <div class="glass glass-strong modal">
     <h3>Trasladar estudiante</h3>
-    <p>Selecciona el grupo de destino. La matrícula actual quedará cerrada como trasladada.</p>
-    <select class="sia-select" id="trasladoGrupo"></select>
+    <p>Selecciona el grado de destino. La matrícula actual quedará cerrada como trasladada.</p>
+    <select class="sia-select" id="trasladoGrado"></select>
     <div class="modal-btns">
       <button class="btn btn-ghost" onclick="cerrarModalTraslado()">Cancelar</button>
       <button class="btn btn-primary" onclick="confirmarTraslado()">Confirmar traslado</button>
@@ -943,7 +771,7 @@ const headers = {
   Authorization: `Bearer ${token}`
 };
 
-let gruposCache       = [];
+let gradosCache       = [];
 let solicitudTraslado = null; // matricula_id que se está trasladando
 let nombrePorMatricula = {};  // matricula_id → nombre del estudiante (para los confirms)
 let fondoActual       = localStorage.getItem('sia_fondo') || 'f01';
@@ -1067,48 +895,50 @@ document.getElementById('btnFondo').addEventListener('click', () => {
 });
 
 /* ══════════════════════════════════
-   GRUPOS
+   GRADOS
 ══════════════════════════════════ */
-async function cargarGrupos() {
-  document.getElementById('grupoSelect').innerHTML = '<option value="">Cargando grupos...</option>';
+async function cargarGrados() {
+  document.getElementById('gradoselect').innerHTML = '<option value="">Cargando grados...</option>';
   try {
-    const res  = await fetch(`${API}/api/academico/grupos`, { headers });
+    const res  = await fetch(`${API}/api/academico/grados`, { headers });
     const data = await res.json();
-    gruposCache = (data.ok && data.grupos) ? data.grupos : [];
+    gradosCache = (data.ok && data.grados)
+      ? data.grados.map(grado => ({ ...grado, id: grado.grado_id || grado.id }))
+      : [];
 
-    const optsSoloActivos = gruposCache.filter(g => g.activo);
-    document.getElementById('grupoSelect').innerHTML =
-      '<option value="">— Selecciona un grupo —</option>' +
-      optsSoloActivos.map(g => `<option value="${g.id}">${g.grado_nombre} · ${g.nombre}</option>`).join('');
+    const optsSoloActivos = gradosCache.filter(g => g.activo);
+    document.getElementById('gradoselect').innerHTML =
+      '<option value="">— Selecciona un grado —</option>' +
+      optsSoloActivos.map(g => `<option value="${g.id}">Curso ${g.curso_numero} · Grado ${g.grado_numero} (${g.codigo})</option>`).join('');
 
-    document.getElementById('matriculaGrupo').innerHTML =
-      '<option value="">— Selecciona un grupo —</option>' +
-      optsSoloActivos.map(g => `<option value="${g.id}">${g.grado_nombre} · ${g.nombre} (${g.capacidad_max})</option>`).join('');
+    document.getElementById('matriculaGrado').innerHTML =
+      '<option value="">— Selecciona un grado —</option>' +
+      optsSoloActivos.map(g => `<option value="${g.id}">Curso ${g.curso_numero} · Grado ${g.grado_numero} (${g.codigo}; cupo ${g.capacidad_max})</option>`).join('');
 
 document.getElementById('matriculaAnio').value = new Date().getFullYear();
 
-    const primerGrupo = optsSoloActivos[0]?.id || '';
-    document.getElementById('grupoSelect').value = primerGrupo;
-    if (primerGrupo) cambiarGrupo();
+    const primerGrado = optsSoloActivos[0]?.id || '';
+    document.getElementById('gradoselect').value = primerGrado;
+    if (primerGrado) cambiarGrado();
 
   } catch {
-    document.getElementById('grupoSelect').innerHTML = '<option value="">Error al cargar grupos</option>';
+    document.getElementById('gradoselect').innerHTML = '<option value="">Error al cargar grados</option>';
   }
 }
 
-async function cambiarGrupo() {
-  const sel = document.getElementById('grupoSelect');
+async function cambiarGrado() {
+  const sel = document.getElementById('gradoselect');
   if (!sel.value) {
-    document.getElementById('tbodyGrupo').innerHTML = '<tr><td colspan="5" class="empty">Selecciona un grupo para ver sus estudiantes.</td></tr>';
+    document.getElementById('tbodyGrado').innerHTML = '<tr><td colspan="5" class="empty">Selecciona un grado para ver sus estudiantes.</td></tr>';
     return;
   }
-  const tbody = document.getElementById('tbodyGrupo');
+  const tbody = document.getElementById('tbodyGrado');
   tbody.innerHTML = '<tr><td colspan="5" class="empty">Cargando...</td></tr>';
   try {
-    const res  = await fetch(`${API}/api/matriculas/grupo/${sel.value}`, { headers });
+    const res  = await fetch(`${API}/api/matriculas/grado/${sel.value}`, { headers });
     const data = await res.json();
     if (!data.ok || !data.estudiantes || !data.estudiantes.length) {
-      tbody.innerHTML = '<tr><td colspan="5" class="empty">Este grupo no tiene estudiantes matriculados.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" class="empty">Este grado no tiene estudiantes matriculados.</td></tr>';
       return;
     }
 
@@ -1163,7 +993,7 @@ async function buscarEstudiante() {
     document.getElementById('matriculaControls').style.display = '';
 
     cont.innerHTML = data.estudiantes.map(e => {
-      const tieneCurso = !!e.matricula_id;
+      const tieneGrado = !!e.matricula_id;
       return `
         <div class="result-item">
           <div class="result-info">
@@ -1171,10 +1001,10 @@ async function buscarEstudiante() {
             <div class="result-doc">${e.tipo_documento} ${e.numero_documento}</div>
           </div>
           <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap">
-            ${tieneCurso
-              ? `<span class="badge badge-activa">${e.grado} ${e.grupo}</span>`
-              : '<span class="badge badge-inactiva">Sin curso</span>'}
-            <button class="btn btn-xs ${tieneCurso ? 'btn-ghost' : 'btn-green'}" ${tieneCurso ? 'disabled' : ''} onclick="matricularEstudiante('${e.estudiante_id}')">Matricular</button>
+            ${tieneGrado
+              ? `<span class="badge badge-activa">Curso ${e.curso} · Grado ${e.grado} (${e.curso}${e.grado})</span>`
+              : '<span class="badge badge-inactiva">Sin grado</span>'}
+            <button class="btn btn-xs ${tieneGrado ? 'btn-ghost' : 'btn-green'}" ${tieneGrado ? 'disabled' : ''} onclick="matricularEstudiante('${e.estudiante_id}')">Matricular</button>
           </div>
         </div>
       `;
@@ -1185,22 +1015,22 @@ async function buscarEstudiante() {
 }
 
 async function matricularEstudiante(estudianteId) {
-  const grupoId = document.getElementById('matriculaGrupo').value;
+  const gradoId = document.getElementById('matriculaGrado').value;
   const anio    = parseInt(document.getElementById('matriculaAnio').value, 10);
-  if (!grupoId) { alert('Selecciona el grupo de destino.'); return; }
+  if (!gradoId) { alert('Selecciona el grado de destino.'); return; }
   if (!anio || anio < 2000 || anio > 2100) { alert('El año lectivo no es válido.'); return; }
 
   try {
     const res  = await fetch(`${API}/api/matriculas`, {
       method:'POST', headers,
-      body: JSON.stringify({ estudiante_id: estudianteId, grupo_id: grupoId, anio_lectivo: anio })
+      body: JSON.stringify({ estudiante_id: estudianteId, grado_id: gradoId, anio_lectivo: anio })
     });
     const data = await res.json();
-    alert(data.ok ? '✅ ' + data.mensaje : '❌ ' + data.mensaje);
+    alert(data.ok ? data.mensaje : `Error: ${data.mensaje}`);
     if (data.ok) {
       buscarEstudiante();
-      document.getElementById('grupoSelect').value = grupoId;
-      cambiarGrupo();
+      document.getElementById('gradoselect').value = gradoId;
+      cambiarGrado();
     }
   } catch { alert('Error de conexión.'); }
 }
@@ -1213,12 +1043,12 @@ function verReporte(estudianteId) {
 }
 
 function abrirTraslado(matriculaId) {
-  const sel = document.getElementById('trasladoGrupo');
-  const actualId = document.getElementById('grupoSelect').value;
-  sel.innerHTML = gruposCache
+  const sel = document.getElementById('trasladoGrado');
+  const actualId = document.getElementById('gradoselect').value;
+  sel.innerHTML = gradosCache
     .filter(g => g.activo && g.id !== actualId)
-    .map(g => `<option value="${g.id}">${g.grado_nombre} · ${g.nombre} (${g.capacidad_max})</option>`)
-    .join('') || '<option value="">No hay otros grupos activos</option>';
+    .map(g => `<option value="${g.id}">Curso ${g.curso_numero} · Grado ${g.grado_numero} (${g.codigo}; cupo ${g.capacidad_max})</option>`)
+    .join('') || '<option value="">No hay otros grados activos</option>';
   solicitudTraslado = matriculaId;
   document.getElementById('overlayTraslado').classList.add('visible');
 }
@@ -1229,15 +1059,15 @@ function cerrarModalTraslado() {
 }
 
 async function confirmarTraslado() {
-  const destino = document.getElementById('trasladoGrupo').value;
-  if (!destino) { alert('Selecciona el grupo de destino.'); return; }
+  const destino = document.getElementById('trasladoGrado').value;
+  if (!destino) { alert('Selecciona el grado de destino.'); return; }
   try {
     const res  = await fetch(`${API}/api/matriculas/${solicitudTraslado}/trasladar`, {
-      method:'POST', headers, body: JSON.stringify({ nuevo_grupo_id: destino })
+      method:'POST', headers, body: JSON.stringify({ nuevo_grado_id: destino })
     });
     const data = await res.json();
-    alert(data.ok ? '✅ ' + data.mensaje : '❌ ' + data.mensaje);
-    if (data.ok) { cerrarModalTraslado(); cambiarGrupo(); }
+    alert(data.ok ? data.mensaje : `Error: ${data.mensaje}`);
+    if (data.ok) { cerrarModalTraslado(); cambiarGrado(); }
   } catch { alert('Error de conexión.'); }
 }
 
@@ -1245,23 +1075,23 @@ async function confirmarTraslado() {
    RETIRAR / ELIMINAR
 ══════════════════════════════════ */
 async function retirar(matriculaId) {
-  if (!confirm(`¿Retirar a "${nombrePorMatricula[matriculaId] || 'este estudiante'}"? Quedará sin curso activo y podrá ser matriculado de nuevo en otro grupo.`)) return;
+  if (!confirm(`¿Retirar a "${nombrePorMatricula[matriculaId] || 'este estudiante'}"? Quedará sin grado activo y podrá ser matriculado de nuevo en otro grado.`)) return;
   try {
     const res  = await fetch(`${API}/api/matriculas/${matriculaId}/retirar`, { method:'PUT', headers });
     const data = await res.json();
-    alert(data.ok ? '✅ ' + data.mensaje : '❌ ' + data.mensaje);
-    if (data.ok) cambiarGrupo();
+    alert(data.ok ? data.mensaje : `Error: ${data.mensaje}`);
+    if (data.ok) cambiarGrado();
   } catch { alert('Error de conexión.'); }
 }
 
 async function eliminar(matriculaId) {
-  const ok = confirm(`¿ELIMINAR a "${nombrePorMatricula[matriculaId] || 'este estudiante'}"? Esto borra su cuenta completa y bloquea que se vuelva a registrar con esos datos en este curso. Solo úsalo si los datos están mal registrados.`);
+  const ok = confirm(`¿ELIMINAR a "${nombrePorMatricula[matriculaId] || 'este estudiante'}"? Esto borra su cuenta completa y bloquea que se vuelva a registrar con esos datos en este grado. Solo úsalo si los datos están mal registrados.`);
   if (!ok) return;
   try {
     const res  = await fetch(`${API}/api/matriculas/${matriculaId}/eliminar-estudiante`, { method:'DELETE', headers });
     const data = await res.json();
-    alert(data.ok ? '✅ ' + data.mensaje : '❌ ' + data.mensaje);
-    if (data.ok) cambiarGrupo();
+    alert(data.ok ? data.mensaje : `Error: ${data.mensaje}`);
+    if (data.ok) cambiarGrado();
   } catch { alert('Error de conexión.'); }
 }
 
@@ -1339,7 +1169,7 @@ function cargarPerfil() {
 aplicarFondo(fondoActual);
 cargarFondosPersonalizados();
 cargarPerfil();
-cargarGrupos();
+cargarGrados();
 </script>
 <script src="chat-drawer-inyector.js"></script>
 <script src="sia-identidad.js"></script>

@@ -25,7 +25,7 @@ function _emitirToken(usuario) {
 
 // ── GET /api/acudientes (admin) ──────────────────────────────
 // Lista los acudientes de la institución con sus estudiantes
-// vinculados (con grupo actual cuando tienen matrícula activa).
+// vinculados (con grado actual cuando tienen matrícula activa).
 exports.listar = async (req, res) => {
   const institucionId = req.usuario.institucion_id;
 
@@ -47,12 +47,12 @@ exports.listar = async (req, res) => {
     const [hijos] = await pool.query(
       `SELECT ae.acudiente_id, ae.parentesco, ae.es_principal,
               u.id AS estudiante_id, u.nombres, u.apellidos, u.numero_documento,
-              g.nombre AS grupo, gr.nombre AS grado
+              g.numero AS grado, gr.numero AS curso
        FROM acudientes_estudiantes ae
        JOIN usuarios u ON u.id = ae.estudiante_id
        LEFT JOIN matriculas mt ON mt.estudiante_id = u.id AND mt.estado = 'activa'
-       LEFT JOIN grupos g ON g.id = mt.grupo_id
-       LEFT JOIN grados gr ON gr.id = g.grado_id
+       LEFT JOIN grados g ON g.id = mt.grado_id
+       LEFT JOIN cursos gr ON gr.id = g.curso_id
        WHERE ae.acudiente_id IN (${ids.map(() => '?').join(',')})
        ORDER BY u.apellidos, u.nombres`,
       ids
@@ -274,9 +274,9 @@ exports.eliminar = async (req, res) => {
 };
 
 // ── POST /api/acudientes/registro (público) ─────────────────
-// Autoregistro del acudiente atado al código del curso del hijo.
+// Autoregistro del acudiente atado al código del grado del hijo.
 // El código valida que el hijo existe y está matriculado en ese
-// curso; luego el acudiente crea su propia contraseña con
+// grado; luego el acudiente crea su propia contraseña con
 // POST /api/auth/definir-password. El código no se revalida después.
 // body: { nombres, apellidos, tipo_documento?, numero_documento, email?, parentesco?,
 //         hijo: { tipo_documento?, numero_documento, nombres, apellidos }, codigo }
@@ -295,7 +295,7 @@ exports.registroPropio = async (req, res) => {
     return res.status(400).json({ ok: false, mensaje: 'Completa el documento, nombres y apellidos de tu hijo.' });
   }
   if (!codigo) {
-    return res.status(400).json({ ok: false, mensaje: 'Ingresa el código del curso de tu hijo.' });
+    return res.status(400).json({ ok: false, mensaje: 'Ingresa el código del grado de tu hijo.' });
   }
 
   let correoNormalizado = null;
@@ -310,29 +310,29 @@ exports.registroPropio = async (req, res) => {
   try {
     await conn.beginTransaction();
 
-    // 1) El código identifica el curso (y de ahí la institución).
-    const [grupoRows] = await conn.query(
-      `SELECT g.id AS grupo_id, gr.institucion_id
-       FROM grupos g
-       JOIN grados gr ON gr.id = g.grado_id
+    // 1) El código identifica el grado (y de ahí la institución).
+    const [gradoRows] = await conn.query(
+      `SELECT g.id AS grado_id, gr.institucion_id
+       FROM grados g
+       JOIN cursos gr ON gr.id = g.curso_id
        WHERE g.codigo_matricula = ? AND g.codigo_activo = TRUE AND g.activo = TRUE
        LIMIT 1 FOR UPDATE`,
       [codigo]
     );
-    if (!grupoRows.length) {
+    if (!gradoRows.length) {
       await conn.rollback();
-      return res.status(404).json({ ok: false, mensaje: 'Ese código no existe o ya no está activo. Pídele uno vigente al director del curso.' });
+      return res.status(404).json({ ok: false, mensaje: 'Ese código no existe o ya no está activo. Pídele uno vigente al director del grado.' });
     }
-    const grupo = grupoRows[0];
+    const grado = gradoRows[0];
 
-    // 2) El hijo debe tener cuenta y estar matriculado en ESE curso.
+    // 2) El hijo debe tener cuenta y estar matriculado en ESE grado.
     const [estRows] = await conn.query(
       `SELECT id, nombres, apellidos FROM usuarios
        WHERE rol = 'estudiante' AND institucion_id = ?
          AND tipo_documento = ? AND numero_documento = ?
          AND LOWER(nombres) = LOWER(?) AND LOWER(apellidos) = LOWER(?)
        LIMIT 1`,
-      [grupo.institucion_id, hijo_tipo_documento, hijo.numero_documento.toString().trim(),
+      [grado.institucion_id, hijo_tipo_documento, hijo.numero_documento.toString().trim(),
        hijo.nombres.trim(), hijo.apellidos.trim()]
     );
     if (!estRows.length) {
@@ -343,12 +343,12 @@ exports.registroPropio = async (req, res) => {
 
     const [matRows] = await conn.query(
       `SELECT id FROM matriculas
-       WHERE estudiante_id = ? AND grupo_id = ? AND estado = 'activa' LIMIT 1`,
-      [estudiante.id, grupo.grupo_id]
+       WHERE estudiante_id = ? AND grado_id = ? AND estado = 'activa' LIMIT 1`,
+      [estudiante.id, grado.grado_id]
     );
     if (!matRows.length) {
       await conn.rollback();
-      return res.status(400).json({ ok: false, mensaje: 'El estudiante no está matriculado en ese curso. Revisa el código.' });
+      return res.status(400).json({ ok: false, mensaje: 'El estudiante no está matriculado en ese grado. Revisa el código.' });
     }
 
     // 3) ¿Ya existe una cuenta (de cualquier rol) con ese documento/correo?
@@ -356,7 +356,7 @@ exports.registroPropio = async (req, res) => {
       `SELECT id FROM usuarios
        WHERE (institucion_id = ? AND numero_documento = ?) OR (email = ?)
        LIMIT 1`,
-      [grupo.institucion_id, numero_documento.toString().trim(), correoNormalizado]
+      [grado.institucion_id, numero_documento.toString().trim(), correoNormalizado]
     );
     if (existe.length) {
       await conn.rollback();
@@ -382,7 +382,7 @@ exports.registroPropio = async (req, res) => {
          (id, institucion_id, rol, nombres, apellidos, tipo_documento,
           numero_documento, email, activo)
        VALUES (?, ?, 'acudiente', ?, ?, ?, ?, ?, TRUE)`,
-      [acudienteId, grupo.institucion_id, nombres.trim(), apellidos.trim(),
+      [acudienteId, grado.institucion_id, nombres.trim(), apellidos.trim(),
        tipo_documento, numero_documento.toString().trim(), correoNormalizado]
     );
 

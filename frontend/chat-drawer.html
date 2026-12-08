@@ -1,4 +1,4 @@
-<button type="button" id="siaChatFab" class="sia-chat-fab" title="Mensajería" aria-label="Mensajería">💬<span id="siaChatFabBadge" class="sia-chat-badge">0</span></button>
+<button type="button" id="siaChatFab" class="sia-chat-fab" title="Mensajería" aria-label="Mensajería"><i data-lucide="message-circle" aria-hidden="true"></i><span id="siaChatFabBadge" class="sia-chat-badge">0</span></button>
 <div id="siaChatFondo"></div>
 <aside id="siaChatDrawer">
   <header class="sia-chat-head">
@@ -27,7 +27,7 @@
       <div id="siaChatMensajes" class="sia-chat-msgs"></div>
       <div id="siaChatBloqueadoBanner" class="sia-chat-bloqueado" style="display:none">Este chat está bloqueado.</div>
       <div id="siaChatAdjuntoSeleccionado" class="sia-chat-adjunto-seleccionado" style="display:none">
-        <span id="siaChatAdjuntoIcono" aria-hidden="true">📎</span>
+        <span id="siaChatAdjuntoIcono" aria-hidden="true">ARCH</span>
         <span id="siaChatAdjuntoNombre"></span>
         <button type="button" id="siaChatQuitarAdjunto" class="sia-chat-btn" title="Quitar adjunto" aria-label="Quitar adjunto">×</button>
       </div>
@@ -45,9 +45,9 @@
         </div>
       </div>
       <form id="siaChatForm" class="sia-chat-form">
-        <button type="button" id="siaChatAdjuntar" class="sia-chat-btn" title="Adjuntar archivo" aria-label="Adjuntar archivo">📎</button>
+        <button type="button" id="siaChatAdjuntar" class="sia-chat-btn" title="Adjuntar archivo" aria-label="Adjuntar archivo"><i data-lucide="paperclip" aria-hidden="true"></i></button>
         <input type="file" id="siaChatArchivo" hidden accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx,.pptx,.zip,.webm,.ogg,.mp4,.mp3,.wav" />
-        <button type="button" id="siaChatGrabar" class="sia-chat-btn" title="Grabar mensaje de voz" aria-label="Grabar mensaje de voz">🎙️</button>
+        <button type="button" id="siaChatGrabar" class="sia-chat-btn" title="Grabar mensaje de voz" aria-label="Grabar mensaje de voz"><i data-lucide="mic" aria-hidden="true"></i></button>
         <textarea id="siaChatTexto" rows="1" placeholder="Escribe un mensaje…"></textarea>
         <button type="submit" id="siaChatEnviar" class="sia-chat-btn sia-chat-enviar">Enviar</button>
       </form>

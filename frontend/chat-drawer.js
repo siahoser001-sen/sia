@@ -102,7 +102,7 @@
     if (c.rol === 'superadmin') sub = 'Superadministración';
     else if (c.rol === 'admin') sub = 'Administración · ' + (c.permitir_mensajes_abiertos ? 'mensajes abiertos' : 'mensajes cerrados');
     else if (c.rol === 'docente') sub = c.permitir_mensajes_abiertos ? 'Escribe a tus estudiantes o a la administración' : 'Escribe a tus estudiantes';
-    else if (c.rol === 'estudiante') sub = 'Contacta a tus docentes de curso';
+    else if (c.rol === 'estudiante') sub = 'Contacta a tus docentes de grado';
     else if (c.rol === 'acudiente') sub = 'Contacta a los docentes de tu acudido';
     var subEl = $('siaChatHeadSub');
     if (subEl) subEl.textContent = sub;
@@ -142,12 +142,12 @@
 
   function iconoArchivo(nombre) {
     var ext = (nombre || '').split('.').pop().toLowerCase();
-    if (['webm', 'ogg', 'mp4', 'mp3', 'wav'].includes(ext)) return '🎧';
-    if (['jpg', 'jpeg', 'png'].includes(ext)) return '🖼️';
-    if (ext === 'pdf') return '📕';
-    if (['docx', 'xlsx', 'pptx'].includes(ext)) return '📄';
-    if (ext === 'zip') return '🗜️';
-    return '📎';
+    if (['webm', 'ogg', 'mp4', 'mp3', 'wav'].includes(ext)) return 'AUDIO';
+    if (['jpg', 'jpeg', 'png'].includes(ext)) return 'IMG';
+    if (ext === 'pdf') return 'PDF';
+    if (['docx', 'xlsx', 'pptx'].includes(ext)) return 'DOC';
+    if (ext === 'zip') return 'ZIP';
+    return 'ARCH';
   }
 
   function revocarUrlsAdjuntos() {
@@ -430,7 +430,7 @@
     cont.innerHTML = estado.conversaciones.map(function (c) {
       var activo = c.id === estado.activaId ? ' sia-activo' : '';
       var prev = c.ultimo_mensaje ? (c.ultimo_mensaje.length > 46 ? c.ultimo_mensaje.slice(0, 46) + '…' : c.ultimo_mensaje) : 'Sin mensajes aún';
-      var bloqueado = c.bloqueado ? ' 🔒' : '';
+      var bloqueado = c.bloqueado ? ' · Bloqueado' : '';
       return '' +
         '<div class="sia-chat-conv' + activo + '" data-chat="' + c.id + '">' +
           '<div class="sia-chat-avatar">' + iniciales(c.nombre) + '</div>' +
@@ -474,7 +474,7 @@ function mensajeVacio() {
         return;
       }
       var c = data.chat;
-      $('siaChatChatNombre').textContent = c.nombre + (c.bloqueado ? ' 🔒' : '');
+      $('siaChatChatNombre').textContent = c.nombre + (c.bloqueado ? ' · Bloqueado' : '');
       var bloqueado = c.bloqueado;
       if (bloqueado && estado.grabadora) cancelarGrabacion();
       $('siaChatBloqueadoBanner').style.display = bloqueado ? 'block' : 'none';
@@ -983,4 +983,5 @@ function mensajeVacio() {
 
   window.SIA_CHAT = { abrir: abrir, cerrar: cerrar };
   pintarBadge();
+  if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
 })();

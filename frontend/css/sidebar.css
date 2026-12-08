@@ -1,0 +1,385 @@
+/* ============================================================
+   SIA — Barra lateral compartida y desplegable
+   ------------------------------------------------------------
+   Se activa cuando <html> tiene la clase "sia-sb-compartida";
+   la agrega js/sidebar.js para todos los roles.
+
+   Estado:
+   - abierta  : sin la clase "sia-sb-cerrada"
+   - cerrada  : con la clase "sia-sb-cerrada"
+   ============================================================ */
+
+html.sia-sb-compartida {
+  --sia-sb-w: 230px;          /* ancho de la barra abierta */
+  --sia-sb-btn: 36px;         /* cuadrito: máximo 36 x 36 px */
+  --sia-sb-libre: 19px;       /* espacio libre cuadrito/contenido */
+}
+
+/* ---------- Barra ---------- */
+html.sia-sb-compartida .sia-sb {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 120;
+  width: var(--sia-sb-w);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 1rem 0.95rem 1rem;
+  background: var(--sidebar-bg, rgba(8, 14, 40, 0.94));
+  border-right: 1px solid var(--glass-border, rgba(255, 255, 255, 0.13));
+  color: var(--text-1, #f1f5f9);
+  font-family: var(--font-b, system-ui, sans-serif);
+  overflow-x: hidden;
+  overflow-y: auto;
+  transform: translateX(0);
+  visibility: visible;
+  will-change: transform;
+  box-shadow: 18px 0 40px rgba(0, 0, 0, 0.22);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-sizing: border-box;
+}
+
+html.sia-sb-compartida .sia-sb *,
+html.sia-sb-compartida .sia-sb *::before,
+html.sia-sb-compartida .sia-sb *::after {
+  box-sizing: border-box;
+}
+
+/* La transición se activa después de restaurar el estado guardado,
+   para que la barra no "aparezca/desaparezca" al cargar la página. */
+html.sia-sb-compartida.sia-sb-listo .sia-sb {
+  transition: transform 240ms cubic-bezier(0.4, 0, 0.2, 1),
+              visibility 0s linear 0s;
+}
+
+html.sia-sb-compartida.sia-sb-cerrada .sia-sb {
+  transform: translateX(-100%);
+  visibility: hidden;
+}
+
+html.sia-sb-compartida.sia-sb-listo.sia-sb-cerrada .sia-sb {
+  transition: transform 240ms cubic-bezier(0.4, 0, 0.2, 1),
+              visibility 0s linear 240ms;
+}
+
+/* ---------- Cabecera: logo + cerrar ---------- */
+html.sia-sb-compartida .sia-sb-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+
+html.sia-sb-compartida .sia-sb-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  padding: 0.15rem 0.1rem;
+}
+
+html.sia-sb-compartida .sia-sb-logo img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  flex: none;
+}
+
+html.sia-sb-compartida .sia-sb-logo .logo-fallback {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 12px;
+  background: rgba(59, 130, 246, 0.2);
+  color: var(--blue-light, #93c5fd);
+  font-weight: 800;
+}
+
+html.sia-sb-compartida .sia-sb-logo .logo-txt {
+  min-width: 0;
+}
+
+html.sia-sb-compartida .sia-sb-logo .sigla {
+  font-weight: 800;
+  font-size: 1.05rem;
+  line-height: 1.1;
+}
+
+html.sia-sb-compartida .sia-sb-logo .rol {
+  color: var(--text-3, rgba(226, 232, 240, 0.48));
+  font-size: 0.68rem;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Botones cuadrados (36 x 36) ---------- */
+html.sia-sb-compartida .sia-sb-btn {
+  width: var(--sia-sb-btn);
+  height: var(--sia-sb-btn);
+  min-width: var(--sia-sb-btn);
+  min-height: var(--sia-sb-btn);
+  max-width: var(--sia-sb-btn);
+  max-height: var(--sia-sb-btn);
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.14));
+  border-radius: 10px;
+  background: var(--glass-bg-strong, rgba(9, 14, 39, 0.94));
+  color: var(--text-1, #f1f5f9);
+  cursor: pointer;
+  line-height: 1;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: background 150ms ease, color 150ms ease,
+              border-color 150ms ease, transform 150ms ease;
+}
+
+html.sia-sb-compartida .sia-sb-btn:hover {
+  background: rgba(59, 130, 246, 0.28);
+  border-color: rgba(147, 197, 253, 0.45);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+html.sia-sb-compartida .sia-sb-btn:focus-visible {
+  outline: 2px solid var(--blue-light, #93c5fd);
+  outline-offset: 2px;
+}
+
+html.sia-sb-compartida .sia-sb-btn svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+/* ---------- Institución ---------- */
+html.sia-sb-compartida .sia-sb .sidebar-inst {
+  padding: 0 0.55rem 0.7rem;
+  color: var(--text-3, rgba(226, 232, 240, 0.48));
+  font-size: 0.68rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Navegación ---------- */
+html.sia-sb-compartida .sia-sb .sidebar-nav {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+}
+
+html.sia-sb-compartida .sia-sb .nav-section {
+  padding: 1rem 0.55rem 0.4rem;
+  color: var(--text-3, rgba(226, 232, 240, 0.48));
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+html.sia-sb-compartida .sia-sb .nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: var(--r-md, 14px);
+  color: var(--text-2, rgba(226, 232, 240, 0.72));
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 150ms ease, color 150ms ease,
+              border-color 150ms ease;
+}
+
+html.sia-sb-compartida .sia-sb .nav-item:hover {
+  background: var(--glass-bg, rgba(255, 255, 255, 0.06));
+  color: var(--text-1, #f1f5f9);
+}
+
+html.sia-sb-compartida .sia-sb .nav-item.activo {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(59, 130, 246, 0.3);
+  color: var(--blue-light, #93c5fd);
+}
+
+/* Neutraliza decoraciones que algunas páginas agregan a .nav-item.activo */
+html.sia-sb-compartida .sia-sb .nav-item.activo::before,
+html.sia-sb-compartida .sia-sb .nav-item.activo::after {
+  content: none;
+}
+
+html.sia-sb-compartida .sia-sb .nav-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+html.sia-sb-compartida .sia-sb .nav-icon svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+/* ---------- Perfil ---------- */
+html.sia-sb-compartida .sia-sb .sidebar-profile {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.7rem 0.55rem 0.2rem;
+  border-top: 1px solid var(--glass-border, rgba(255, 255, 255, 0.13));
+  border-radius: 0 0 var(--r-md, 14px) var(--r-md, 14px);
+  cursor: pointer;
+}
+
+html.sia-sb-compartida .sia-sb .sidebar-profile:hover {
+  background: var(--glass-bg, rgba(255, 255, 255, 0.06));
+}
+
+html.sia-sb-compartida .sia-sb .avatar-sm {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: rgba(59, 130, 246, 0.2);
+  color: var(--blue-light, #93c5fd);
+  font-weight: 800;
+}
+
+html.sia-sb-compartida .sia-sb .avatar-sm img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+html.sia-sb-compartida .sia-sb .profile-info {
+  min-width: 0;
+}
+
+html.sia-sb-compartida .sia-sb .profile-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+html.sia-sb-compartida .sia-sb .profile-role {
+  color: var(--text-3, rgba(226, 232, 240, 0.48));
+  font-size: 0.68rem;
+}
+
+/* ---------- Controles flotantes con la barra cerrada ---------- */
+html.sia-sb-compartida .sia-sb-flotantes {
+  position: fixed;
+  top: 12px;
+  left: 0;
+  z-index: 130;
+  width: var(--sia-sb-btn);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-10px);
+}
+
+html.sia-sb-compartida.sia-sb-listo .sia-sb-flotantes {
+  transition: opacity 160ms ease, transform 160ms ease,
+              visibility 0s linear 160ms;
+}
+
+html.sia-sb-compartida.sia-sb-cerrada .sia-sb-flotantes {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+html.sia-sb-compartida.sia-sb-listo.sia-sb-cerrada .sia-sb-flotantes {
+  transition: opacity 160ms ease, transform 160ms ease,
+              visibility 0s linear 0s;
+}
+
+/* ---------- Contenido principal ---------- */
+/* Abierta: el contenido arranca junto al borde derecho de la barra,
+   igual que hoy. No se fuerza ancho propio: cada página conserva el suyo. */
+html.sia-sb-compartida body > main.main {
+  box-sizing: border-box;
+  margin-left: var(--sia-sb-w);
+  max-width: calc(100% - var(--sia-sb-w));
+}
+
+/* Cerrada: la barra no ocupa espacio y el contenido deja 55 px
+   (36 px del cuadrito + 19 px de espacio libre). */
+html.sia-sb-compartida.sia-sb-cerrada body > main.main {
+  max-width: none;
+  margin-left: 0;
+  margin-right: auto;
+  padding-left: calc(var(--sia-sb-btn) + var(--sia-sb-libre));
+}
+
+/* En pantallas angostas la barra abierta se superpone al contenido,
+   como ocurre hoy, en vez de comprimirlo. */
+@media (max-width: 767.98px) {
+  html.sia-sb-compartida:not(.sia-sb-cerrada) body > main.main {
+    max-width: none;
+    margin-left: 0;
+  }
+}
+
+/* ---------- Barras antiguas ---------- */
+/* La barra nueva reemplaza cualquier <aside class="sidebar"> copiado
+   en el HTML o inyectado por versiones anteriores de sia-ui.js. */
+html.sia-sb-compartida aside.sidebar:not(.sia-sb) {
+  display: none !important;
+}
+
+/* ---------- Modo shell (páginas dentro de un iframe) ---------- */
+/* El panel anfitrión ya pinta su propia barra; aquí solo se conservan
+   los IDs que usan los scripts de la página. */
+html.shell .sia-sb,
+html.shell .sia-sb-flotantes {
+  display: none !important;
+}
+
+html.shell.sia-sb-compartida body > main.main,
+html.shell.sia-sb-compartida.sia-sb-cerrada body > main.main {
+  margin-left: 0;
+  max-width: none;
+  padding-left: 1rem;
+}
+
+/* ---------- Movimiento reducido ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html.sia-sb-compartida .sia-sb,
+  html.sia-sb-compartida .sia-sb-flotantes,
+  html.sia-sb-compartida .sia-sb-btn {
+    transition: none !important;
+  }
+}

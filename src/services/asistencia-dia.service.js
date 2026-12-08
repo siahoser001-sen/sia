@@ -1,12 +1,12 @@
 const pool = require('../config/db');
 
-async function obtenerResumenAsistenciaDia(grupoId, desde, hasta, estudianteId = null) {
+async function obtenerResumenAsistenciaDia(gradoId, desde, hasta, estudianteId = null) {
   // COUNT(*) conserva el conteo por clase, incluso si varias ocurren el mismo día.
   let sql = `
     SELECT estudiante_id, estado, COUNT(*) AS total
     FROM asistencia_dia
-    WHERE grupo_id = ?`;
-  const params = [grupoId];
+    WHERE grado_id = ?`;
+  const params = [gradoId];
   if (desde) {
     sql += ' AND fecha >= ?';
     params.push(desde);
@@ -35,7 +35,7 @@ async function obtenerResumenAsistenciaDia(grupoId, desde, hasta, estudianteId =
   return resumen;
 }
 
-async function obtenerTotalesAsistenciaDia(grupoId, desde, hasta, estudianteIds = null) {
+async function obtenerTotalesAsistenciaDia(gradoId, desde, hasta, estudianteIds = null) {
   let sql = `
     SELECT estudiante_id,
            SUM(estado = 'asistio') AS asistencias,
@@ -43,8 +43,8 @@ async function obtenerTotalesAsistenciaDia(grupoId, desde, hasta, estudianteIds 
            SUM(estado = 'tarde') AS retrasos,
            SUM(estado = 'justificada') AS justificados
     FROM asistencia_dia
-    WHERE grupo_id = ? AND fecha BETWEEN ? AND ?`;
-  const params = [grupoId, desde, hasta];
+    WHERE grado_id = ? AND fecha BETWEEN ? AND ?`;
+  const params = [gradoId, desde, hasta];
   if (estudianteIds) {
     if (!estudianteIds.length) return [];
     sql += ` AND estudiante_id IN (${estudianteIds.map(() => '?').join(',')})`;

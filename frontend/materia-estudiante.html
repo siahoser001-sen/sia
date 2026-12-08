@@ -113,8 +113,10 @@
   </style>
   <script src="sia-sesion.js"></script>
   <script src="sia-utils.js"></script>
+  <link rel="stylesheet" href="css/sidebar.css">
 </head>
 <body>
+  <script src="js/sidebar.js"></script>
   <script src="sia-ui.js"></script>
   <div class="sia-fondo" id="siaFondo"></div>
   <main class="main">
@@ -122,7 +124,7 @@
       <div>
         <div class="topbar-titulo" id="tituloMateria">Mi materia</div>
         <div class="topbar-sub" id="subtituloMateria">Actividades, asistencia, notas, tablero y videollamada</div>
-        <div class="course-pill" id="cursoEstudiante">Cargando curso…</div>
+        <div class="course-pill" id="gradoEstudiante">Cargando grado…</div>
       </div>
       <a class="btn btn-ghost" href="mis-materias.html">← Mis materias</a>
     </header>
@@ -133,9 +135,9 @@
       <button class="tab" id="tab-notas" role="tab" aria-selected="false" aria-controls="panel-notas" data-tab="notas">Notas</button>
       <button class="tab" id="tab-tablero" role="tab" aria-selected="false" aria-controls="panel-tablero" data-tab="tablero">Tablero</button>
       <button class="tab" id="tab-videollamada" role="tab" aria-selected="false" aria-controls="panel-videollamada" data-tab="videollamada">Videollamada</button>
-      <button class="tab" id="tab-info-curso" role="tab" aria-selected="false" aria-controls="panel-info-curso" data-tab="info-curso">Información del curso</button>
+      <button class="tab" id="tab-info-grado" role="tab" aria-selected="false" aria-controls="panel-info-grado" data-tab="info-grado">Información del grado</button>
       <button class="tab" id="tab-companeros" role="tab" aria-selected="false" aria-controls="panel-companeros" data-tab="companeros">Compañeros</button>
-      <button class="tab" id="tab-chat" role="tab" aria-selected="false" aria-controls="panel-chat" data-tab="chat">Chat del curso</button>
+      <button class="tab" id="tab-chat" role="tab" aria-selected="false" aria-controls="panel-chat" data-tab="chat">Chat del grado</button>
     </nav>
 
     <section class="glass panel" id="panel-actividades" role="tabpanel" aria-labelledby="tab-actividades">
@@ -149,7 +151,7 @@
 
     <section class="glass panel" id="panel-asistencia" role="tabpanel" aria-labelledby="tab-asistencia" hidden>
       <div class="section-heading">
-        <div><div class="section-title">Mi asistencia del curso</div><div class="hint">Consulta de solo lectura, desglosada por clase del horario.</div></div>
+        <div><div class="section-title">Mi asistencia del grado</div><div class="hint">Consulta de solo lectura, desglosada por clase del horario.</div></div>
       </div>
       <div class="calendar-controls">
         <label class="muted" for="vistaAsistencia">Vista
@@ -185,7 +187,7 @@
         <div class="section-title">Tablero de la clase</div>
         <p class="hint">Puedes ver en tiempo real el pizarrón compartido. El modo de estudiante no permite dibujar ni borrar.</p>
         <button type="button" class="btn btn-primary" id="abrirTablero">Abrir tablero en modo solo ver</button>
-        <div class="task-list" id="listaTablerosCurso"></div>
+        <div class="task-list" id="listaTablerosGrado"></div>
       </div>
     </section>
 
@@ -194,36 +196,36 @@
         <div class="section-title">Videollamada de la materia</div>
         <p class="hint" id="estadoVideollamada">Abre la sala para consultar si el docente inició una llamada.</p>
         <button type="button" class="btn btn-primary" id="abrirVideollamada">Abrir videollamada</button>
-        <div class="task-list" id="listaVideollamadasCurso"></div>
+        <div class="task-list" id="listaVideollamadasGrado"></div>
       </div>
     </section>
 
-    <section class="glass panel" id="panel-info-curso" role="tabpanel" aria-labelledby="tab-info-curso" hidden>
+    <section class="glass panel" id="panel-info-grado" role="tabpanel" aria-labelledby="tab-info-grado" hidden>
       <div class="section-heading">
-        <div><div class="section-title">Información del curso</div><div class="hint">Datos del curso en el que tienes matrícula activa.</div></div>
+        <div><div class="section-title">Información del grado</div><div class="hint">Datos del grado en el que tienes matrícula activa.</div></div>
       </div>
-      <div id="detalleCurso"></div>
+      <div id="detalleGrado"></div>
       <div id="avanceMateria" hidden></div>
     </section>
 
     <section class="glass panel" id="panel-companeros" role="tabpanel" aria-labelledby="tab-companeros" hidden>
       <div class="section-heading">
-        <div><div class="section-title">Compañeros del curso</div><div class="hint">Estudiantes con matrícula activa en tu curso.</div></div>
+        <div><div class="section-title">Compañeros del grado</div><div class="hint">Estudiantes con matrícula activa en tu grado.</div></div>
       </div>
       <div id="listaCompaneros"></div>
     </section>
 
     <section class="glass panel" id="panel-chat" role="tabpanel" aria-labelledby="tab-chat" hidden>
       <div class="section-heading">
-        <div><div class="section-title">Chat del curso</div><div class="hint">Consulta los avisos y mensajes del curso.</div></div>
+        <div><div class="section-title">Chat del grado</div><div class="hint">Consulta los avisos y mensajes del grado.</div></div>
       </div>
-      <div id="chatCursoContenedor"></div>
+      <div id="chatGradoContenedor"></div>
     </section>
   </main>
   <div class="msg info" id="toast" role="status" aria-live="polite"></div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="sia-chat-curso.js"></script>
+  <script src="sia-chat-grado.js"></script>
   <script>
     'use strict';
     const API = window.location.origin;
@@ -232,19 +234,19 @@
     const headers = { Authorization: `Bearer ${token}` };
     const paramsPagina = new URLSearchParams(location.search);
     const materiaId = paramsPagina.get('materia');
-    const cursoId = paramsPagina.get('curso');
+    const gradoId = paramsPagina.get('grado');
     const actividadSolicitadaId = paramsPagina.get('actividad');
     const estudianteIdConsulta = usuario.rol === 'acudiente'
       ? paramsPagina.get('estudiante_id')
       : usuario.id;
-    const grupoIdConsulta = usuario.rol === 'acudiente'
-      ? paramsPagina.get('grupo_id')
+    const gradoIdConsulta = usuario.rol === 'acudiente'
+      ? paramsPagina.get('grado_id')
       : null;
-    const pestañasPermitidas = new Set(['actividades', 'asistencia', 'notas', 'tablero', 'videollamada', 'info-curso', 'companeros', 'chat']);
+    const pestañasPermitidas = new Set(['actividades', 'asistencia', 'notas', 'tablero', 'videollamada', 'info-grado', 'companeros', 'chat']);
     const tabSolicitada = paramsPagina.get('tab');
     const tabInicial = pestañasPermitidas.has(tabSolicitada)
       ? tabSolicitada
-      : (materiaId || cursoId || actividadSolicitadaId ? 'actividades' : 'asistencia');
+      : (materiaId || gradoId || actividadSolicitadaId ? 'actividades' : 'asistencia');
     const MAX_ARCHIVOS = 5;
     const MAX_BYTES = 5 * 1024 * 1024;
     const EXTENSIONES = new Set(['pdf', 'jpg', 'jpeg', 'png', 'docx', 'xlsx', 'pptx', 'zip']);
@@ -252,8 +254,8 @@
     let materias = [];
     let planItems = [];
     let materia = null;
-    let modoCurso = false;
-    let cursoInfo = null;
+    let modoGrado = false;
+    let gradoInfo = null;
     let companeros = [];
     let chatMontado = false;
     let socketPlan = null;
@@ -319,13 +321,13 @@
     }
     function iconoArchivo(nombre, mime) {
       const ext = String(nombre || '').split('.').pop().toLowerCase();
-      if (ext === 'pdf' || mime === 'application/pdf') return '📄';
-      if (['jpg','jpeg','png','webp','gif'].includes(ext) || String(mime || '').startsWith('image/')) return '🖼️';
-      if (['doc','docx'].includes(ext)) return '📝';
-      if (['xls','xlsx','csv'].includes(ext)) return '📊';
-      if (['ppt','pptx'].includes(ext)) return '📽️';
-      if (['zip','rar','7z'].includes(ext)) return '🗜️';
-      return '📎';
+      if (ext === 'pdf' || mime === 'application/pdf') return 'PDF';
+      if (['jpg','jpeg','png','webp','gif'].includes(ext) || String(mime || '').startsWith('image/')) return 'IMG';
+      if (['doc','docx'].includes(ext)) return 'DOC';
+      if (['xls','xlsx','csv'].includes(ext)) return 'XLS';
+      if (['ppt','pptx'].includes(ext)) return 'PPT';
+      if (['zip','rar','7z'].includes(ext)) return 'ZIP';
+      return 'ARCH';
     }
     function formatoBytes(bytes) {
       const n = Number(bytes);
@@ -338,77 +340,81 @@
     async function iniciar() {
       try {
         if (usuario.rol === 'acudiente') {
-          if (!estudianteIdConsulta || !grupoIdConsulta) {
-            throw new Error('Abre la asistencia indicando el estudiante y el curso que consultas.');
+          if (!estudianteIdConsulta || !gradoIdConsulta) {
+            throw new Error('Abre la asistencia indicando el estudiante y el grado que consultas.');
           }
-          matricula = { grupo_id: grupoIdConsulta, grado: '', grupo: '' };
-          document.getElementById('cursoEstudiante').textContent = 'Asistencia del estudiante a cargo';
-          document.getElementById('tituloMateria').textContent = 'Asistencia del curso';
+          matricula = { grado_id: gradoIdConsulta, curso: '', grado: '' };
+          document.getElementById('gradoEstudiante').textContent = 'Asistencia del estudiante a cargo';
+          document.getElementById('tituloMateria').textContent = 'Asistencia del grado';
           document.getElementById('subtituloMateria').textContent = 'Consulta de solo lectura.';
           document.querySelectorAll('.tab:not([data-tab="asistencia"])').forEach(tab => { tab.disabled = true; });
           seleccionarPestana('asistencia');
           return;
         }
-        const [cursoData, materiasData] = await Promise.all([
-          pedir('/api/matriculas/mi-curso'),
+        const [gradoData, materiasData] = await Promise.all([
+          pedir('/api/matriculas/mi-grado'),
           pedir('/api/clases/mis-materias-estudiante'),
         ]);
-        matricula = cursoData.matricula;
+        matricula = gradoData.matricula;
         materias = Array.isArray(materiasData.materias) ? materiasData.materias : [];
         planItems = Array.isArray(materiasData.planItems) ? materiasData.planItems : [];
-        cursoInfo = materiasData.curso || null;
+        gradoInfo = materiasData.grado || null;
         companeros = Array.isArray(materiasData.companeros) ? materiasData.companeros : [];
         if (!matricula) {
-          document.getElementById('cursoEstudiante').textContent = 'Sin matrícula activa';
-          document.getElementById('tituloMateria').textContent = 'Mi curso';
+          document.getElementById('gradoEstudiante').textContent = 'Sin matrícula activa';
+          document.getElementById('tituloMateria').textContent = 'Mi grado';
           document.getElementById('subtituloMateria').textContent = 'No encontramos una matrícula activa para cargar el contenido académico.';
-          document.getElementById('listaTareas').innerHTML = '<div class="empty">Únete a un curso para consultar sus actividades.</div>';
-          document.getElementById('calendarioAsistencia').innerHTML = '<div class="empty">No tienes un curso activo para consultar la asistencia.</div>';
-          document.getElementById('detalleCurso').innerHTML = '<div class="empty">No tienes un curso activo.</div>';
+          document.getElementById('listaTareas').innerHTML = '<div class="empty">Únete a un grado para consultar sus actividades.</div>';
+          document.getElementById('calendarioAsistencia').innerHTML = '<div class="empty">No tienes un grado activo para consultar la asistencia.</div>';
+          document.getElementById('detalleGrado').innerHTML = '<div class="empty">No tienes un grado activo.</div>';
           document.getElementById('listaCompaneros').innerHTML = '<div class="empty">No hay compañeros para mostrar.</div>';
           document.querySelectorAll('.tab:not([data-tab="asistencia"])').forEach(tab => { tab.disabled = true; });
           seleccionarPestana('asistencia');
           return;
         }
-        if (cursoId) {
-          if (String(matricula.grupo_id) !== String(cursoId)) {
-            throw new Error('El curso solicitado no corresponde a tu matrícula activa.');
+        if (gradoId) {
+          if (String(matricula.grado_id) !== String(gradoId)) {
+            throw new Error('El grado solicitado no corresponde a tu matrícula activa.');
           }
-          modoCurso = !materiaId;
+          modoGrado = !materiaId;
         }
-        document.getElementById('cursoEstudiante').textContent = `Curso: ${matricula.grado || ''} ${matricula.grupo || ''}`.trim();
-        renderizarInfoCurso();
+        const etiquetaGrado = `Curso ${matricula.curso || ''} · Grado ${matricula.grado || ''} (${matricula.curso || ''}${matricula.grado || ''})`;
+        document.getElementById('gradoEstudiante').textContent = etiquetaGrado;
+        renderizarInfoGrado();
         renderizarCompaneros();
         if (materiaId) materia = materias.find(item => String(item.materia_id) === String(materiaId)) || null;
         if (materiaId && !materia) {
           document.getElementById('tituloMateria').textContent = 'Materia no disponible';
-          document.getElementById('subtituloMateria').textContent = 'Esta materia no pertenece a tu curso actual.';
+          document.getElementById('subtituloMateria').textContent = 'Esta materia no pertenece a tu grado actual.';
           document.querySelectorAll('.tab:not([data-tab="asistencia"])').forEach(tab => { tab.disabled = true; });
-          mostrarMensaje('mensajeActividades', 'No se pudo verificar esta materia dentro de tu curso.', 'error');
+          mostrarMensaje('mensajeActividades', 'No se pudo verificar esta materia dentro de tu grado.', 'error');
         } else if (materia) {
           document.getElementById('tituloMateria').textContent = materia.materia;
-          document.getElementById('subtituloMateria').textContent = `${materia.grado || matricula.grado || ''} ${materia.grupo || matricula.grupo || ''}`.trim();
+          const cursoMateria = materia.curso || matricula.curso || '';
+          const gradoMateria = materia.grado || matricula.grado || '';
+          document.getElementById('subtituloMateria').textContent =
+            `Curso ${cursoMateria} · Grado ${gradoMateria} (${cursoMateria}${gradoMateria})`;
           configurarAccesos();
-        } else if (modoCurso) {
-          const nombreCurso = [matricula.grado, matricula.grupo].filter(Boolean).join(' ');
-          document.getElementById('tituloMateria').textContent = `Curso ${nombreCurso}`.trim();
-          document.getElementById('subtituloMateria').textContent = 'Actividades, evaluaciones, asistencia y notas personales del curso.';
-          document.querySelector('#panel-notas .hint').textContent = 'Notas personales agrupadas por materia del curso.';
-          document.querySelector('#panel-tablero .section-title').textContent = 'Tableros del curso';
-          document.querySelector('#panel-videollamada .section-title').textContent = 'Videollamadas del curso';
-          configurarAccesosCurso();
+        } else if (modoGrado) {
+          const nombreGrado = `Curso ${matricula.curso || ''} · Grado ${matricula.grado || ''} (${matricula.curso || ''}${matricula.grado || ''})`;
+          document.getElementById('tituloMateria').textContent = nombreGrado.trim();
+          document.getElementById('subtituloMateria').textContent = 'Actividades, evaluaciones, asistencia y notas personales del grado.';
+          document.querySelector('#panel-notas .hint').textContent = 'Notas personales agrupadas por materia del grado.';
+          document.querySelector('#panel-tablero .section-title').textContent = 'Tableros del grado';
+          document.querySelector('#panel-videollamada .section-title').textContent = 'Videollamadas del grado';
+          configurarAccesosGrado();
         } else {
-          document.getElementById('tituloMateria').textContent = 'Asistencia del curso';
+          document.getElementById('tituloMateria').textContent = 'Asistencia del grado';
           document.getElementById('subtituloMateria').textContent = 'Consulta tu calendario mensual de asistencia.';
           document.querySelectorAll('.tab:not([data-tab="asistencia"])').forEach(tab => { tab.disabled = true; });
         }
-        renderizarInfoCurso();
+        renderizarInfoGrado();
         conectarSocketMateria();
-        seleccionarPestana(materia || modoCurso ? tabInicial : 'asistencia');
+        seleccionarPestana(materia || modoGrado ? tabInicial : 'asistencia');
       } catch (err) {
-        document.getElementById('cursoEstudiante').textContent = 'No se pudo cargar el curso';
+        document.getElementById('gradoEstudiante').textContent = 'No se pudo cargar el grado';
         document.getElementById('subtituloMateria').textContent = err.message;
-        document.getElementById('listaTareas').innerHTML = '<div class="empty">No se pudo cargar la información del curso.</div>';
+        document.getElementById('listaTareas').innerHTML = '<div class="empty">No se pudo cargar la información del grado.</div>';
         document.querySelectorAll('.tab:not([data-tab="asistencia"])').forEach(tab => { tab.disabled = true; });
         console.error('Error cargando el contexto de la materia:', err);
       }
@@ -423,7 +429,7 @@
           alert('Esta materia aún no tiene un docente asignado, así que todavía no tiene pizarrón.');
           return;
         }
-        const destino = `pizarron.html?grupo=${encodeURIComponent(matricula.grupo_id)}&materia=${encodeURIComponent(asignacion.docente_materia_id)}&modo=ver`;
+        const destino = `pizarron.html?grado=${encodeURIComponent(matricula.grado_id)}&materia=${encodeURIComponent(asignacion.docente_materia_id)}&modo=ver`;
         // Sin "noopener" para que la nueva pestaña herede la sesión
         // (sessionStorage) y el pizarrón no pida iniciar sesión otra vez.
         window.open(destino, '_blank');
@@ -466,10 +472,10 @@
       notasCargadas = false;
       const pestana = document.querySelector('.tab[aria-selected="true"]')?.dataset.tab;
       if (pestana === 'actividades') await cargarTareas();
-      if (materia && (pestana === 'notas' || pestana === 'info-curso')) await cargarNotas();
+      if (materia && (pestana === 'notas' || pestana === 'info-grado')) await cargarNotas();
     }
 
-    function configurarAccesosCurso() {
+    function configurarAccesosGrado() {
       const asignaciones = [];
       const vistas = new Set();
       for (const item of materias) {
@@ -480,21 +486,21 @@
       const tablero = document.getElementById('abrirTablero');
       const videollamada = document.getElementById('abrirVideollamada');
       const estado = document.getElementById('estadoVideollamada');
-      const listaTableros = document.getElementById('listaTablerosCurso');
-      const listaVideollamadas = document.getElementById('listaVideollamadasCurso');
+      const listaTableros = document.getElementById('listaTablerosGrado');
+      const listaVideollamadas = document.getElementById('listaVideollamadasGrado');
       if (!asignaciones.length) {
         videollamada.disabled = true;
         listaVideollamadas.innerHTML = '<div class="empty">No hay videollamadas disponibles.</div>';
-        estado.textContent = 'El curso todavía no tiene materias con docente asignado.';
+        estado.textContent = 'El grado todavía no tiene materias con docente asignado.';
       }
       tablero.hidden = true;
       videollamada.hidden = true;
       if (asignaciones.length) {
         estado.textContent = 'Selecciona una materia para abrir su videollamada.';
       }
-      const tarjetaCurso = `<div class="task-card"><div class="task-title">Tablero del curso</div>
-          <button type="button" class="btn btn-primary btn-sm" data-tablero-curso>Abrir tablero del curso en modo solo ver</button></div>`;
-      listaTableros.innerHTML = tarjetaCurso + asignaciones.map(item =>
+      const tarjetaGrado = `<div class="task-card"><div class="task-title">Tablero del grado</div>
+          <button type="button" class="btn btn-primary btn-sm" data-tablero-grado>Abrir tablero del grado en modo solo ver</button></div>`;
+      listaTableros.innerHTML = tarjetaGrado + asignaciones.map(item =>
         `<div class="task-card"><div class="task-title">${escapar(item.materia || 'Materia')}</div>
           <button type="button" class="btn btn-primary btn-sm" data-tablero="${escapar(item.docente_materia_id)}">Abrir tablero en modo solo ver</button></div>`
       ).join('');
@@ -504,16 +510,16 @@
             <button type="button" class="btn btn-primary btn-sm" data-videollamada="${escapar(item.docente_materia_id)}">Abrir videollamada</button></div>`
         ).join('');
       }
-      const botonCurso = listaTableros.querySelector('[data-tablero-curso]');
-      if (botonCurso) {
-        botonCurso.addEventListener('click', () => {
-          const destino = `pizarron.html?grupo=${encodeURIComponent(matricula.grupo_id)}&materia=0&modo=ver`;
+      const botonGrado = listaTableros.querySelector('[data-tablero-grado]');
+      if (botonGrado) {
+        botonGrado.addEventListener('click', () => {
+          const destino = `pizarron.html?grado=${encodeURIComponent(matricula.grado_id)}&materia=0&modo=ver`;
           window.open(destino, '_blank');
         });
       }
       listaTableros.querySelectorAll('[data-tablero]').forEach(boton => {
         boton.addEventListener('click', () => {
-          const destino = `pizarron.html?grupo=${encodeURIComponent(matricula.grupo_id)}&materia=${encodeURIComponent(boton.dataset.tablero)}&modo=ver`;
+          const destino = `pizarron.html?grado=${encodeURIComponent(matricula.grado_id)}&materia=${encodeURIComponent(boton.dataset.tablero)}&modo=ver`;
           window.open(destino, '_blank');
         });
       });
@@ -524,16 +530,16 @@
       });
     }
 
-    function renderizarInfoCurso() {
-      const info = cursoInfo || {};
+    function renderizarInfoGrado() {
+      const info = gradoInfo || {};
+      const curso = info.curso || matricula?.curso || '';
       const grado = info.grado || matricula?.grado || '';
-      const grupo = info.grupo || matricula?.grupo || '';
-      document.getElementById('detalleCurso').innerHTML = `
+      document.getElementById('detalleGrado').innerHTML = `
         <div class="stats">
+          <div class="stat"><div class="stat-label">Curso</div><div class="stat-value">${escapar(curso || '—')}</div></div>
           <div class="stat"><div class="stat-label">Grado</div><div class="stat-value">${escapar(grado || '—')}</div></div>
-          <div class="stat"><div class="stat-label">Grupo</div><div class="stat-value">${escapar(grupo || '—')}</div></div>
           <div class="stat"><div class="stat-label">Año lectivo</div><div class="stat-value">${escapar(matricula?.anio_lectivo || '—')}</div></div>
-          <div class="stat"><div class="stat-label">Director de curso</div><div class="stat-value">${escapar(info.director || 'Por asignar')}</div></div>
+          <div class="stat"><div class="stat-label">Director de grado</div><div class="stat-value">${escapar(info.director || 'Por asignar')}</div></div>
         </div>`;
       const avance = document.getElementById('avanceMateria');
       avance.hidden = !materia;
@@ -545,7 +551,7 @@
     function renderizarCompaneros() {
       const contenedor = document.getElementById('listaCompaneros');
       if (!companeros.length) {
-        contenedor.innerHTML = '<div class="empty">No hay otros estudiantes con matrícula activa en este curso.</div>';
+        contenedor.innerHTML = '<div class="empty">No hay otros estudiantes con matrícula activa en este grado.</div>';
         return;
       }
       contenedor.innerHTML = `<div class="task-list">${companeros.map(persona =>
@@ -553,14 +559,14 @@
       ).join('')}</div>`;
     }
 
-    function montarChatCurso() {
-      if (chatMontado || !matricula?.grupo_id) return;
-      const contenedor = document.getElementById('chatCursoContenedor');
-      if (!window.SIAChatCurso) {
-        contenedor.innerHTML = '<div class="msg error">No se pudo cargar el chat del curso.</div>';
+    function montarChatGrado() {
+      if (chatMontado || !matricula?.grado_id) return;
+      const contenedor = document.getElementById('chatGradoContenedor');
+      if (!window.SIAChatGrado) {
+        contenedor.innerHTML = '<div class="msg error">No se pudo cargar el chat del grado.</div>';
         return;
       }
-      window.SIAChatCurso.montar(matricula.grupo_id, contenedor);
+      window.SIAChatGrado.montar(matricula.grado_id, contenedor);
       chatMontado = true;
     }
 
@@ -569,7 +575,7 @@
         .some(tab => tab.dataset.tab === nombre && !tab.disabled);
       const objetivo = disponible
         ? nombre
-        : (materia || modoCurso ? 'actividades' : 'asistencia');
+        : (materia || modoGrado ? 'actividades' : 'asistencia');
       document.querySelectorAll('.tab').forEach(tab => {
         const seleccionado = tab.dataset.tab === objetivo;
         tab.setAttribute('aria-selected', String(seleccionado));
@@ -584,8 +590,8 @@
       }
       if (objetivo === 'asistencia' && !asistenciaCargada) iniciarAsistencia();
       if (objetivo === 'notas' && !notasCargadas) cargarNotas();
-      if (objetivo === 'info-curso' && materia && !notasCargadas) cargarNotas();
-      if (objetivo === 'chat') montarChatCurso();
+      if (objetivo === 'info-grado' && materia && !notasCargadas) cargarNotas();
+      if (objetivo === 'chat') montarChatGrado();
     }
     document.querySelectorAll('.tab').forEach((tab, indice, tabs) => {
       tab.addEventListener('click', () => seleccionarPestana(tab.dataset.tab));
@@ -612,7 +618,7 @@
 
     function renderizarPlanEvaluacion() {
       const contenedor = document.getElementById('listaPlanEvaluacion');
-      const items = modoCurso
+      const items = modoGrado
         ? planItems
         : planItems.filter(item => String(item.materia_id) === String(materiaId));
       if (!items.length) {
@@ -622,7 +628,7 @@
       contenedor.innerHTML = `<h3 class="section-title">Plan de estudio</h3>${items.map(item => `
         <article class="task-card">
           <div class="task-title">${escapar(item.nombre || 'Evaluación')}</div>
-          <div class="task-meta">${modoCurso ? `${escapar(item.materia)} · ` : ''}Peso: ${item.peso_pct == null ? 'Sin ponderación' : `${escapar(item.peso_pct)}%`}</div>
+          <div class="task-meta">${modoGrado ? `${escapar(item.materia)} · ` : ''}Peso: ${item.peso_pct == null ? 'Sin ponderación' : `${escapar(item.peso_pct)}%`}</div>
         </article>`).join('')}`;
     }
 
@@ -681,7 +687,7 @@
           ? 'Recepción cerrada'
           : etiquetaEstado(tarea.estado, tarea.entrega_tarde);
         return `<article class="task-card" data-tarea-id="${escapar(tarea.id)}">
-          <div class="task-top"><div><div class="task-title">${escapar(tarea.titulo)}</div><div class="task-meta">${modoCurso && tarea.materia ? `${escapar(tarea.materia)} · ` : ''}Peso: ${tarea.peso_pct == null ? 'Sin ponderación' : `${escapar(tarea.peso_pct)}%`} · Fecha límite: ${escapar(formatoFechaHora(fechaLimiteValor))} · Valor máximo: ${escapar(tarea.valor_max)}</div></div><span class="badge ${escapar(recepcionCerrada && tarea.estado === 'pendiente' ? 'pendiente' : (tarea.estado || 'pendiente'))}">${escapar(estadoVisible)}</span></div>
+          <div class="task-top"><div><div class="task-title">${escapar(tarea.titulo)}</div><div class="task-meta">${modoGrado && tarea.materia ? `${escapar(tarea.materia)} · ` : ''}Peso: ${tarea.peso_pct == null ? 'Sin ponderación' : `${escapar(tarea.peso_pct)}%`} · Fecha límite: ${escapar(formatoFechaHora(fechaLimiteValor))} · Valor máximo: ${escapar(tarea.valor_max)}</div></div><span class="badge ${escapar(recepcionCerrada && tarea.estado === 'pendiente' ? 'pendiente' : (tarea.estado || 'pendiente'))}">${escapar(estadoVisible)}</span></div>
           ${tarea.descripcion ? `<div class="task-description">${escapar(tarea.descripcion)}</div>` : ''}
           ${tarea.nota != null ? `<div class="task-meta"><strong>Nota:</strong> ${escapar(tarea.nota)} / ${escapar(tarea.valor_max)}</div>` : ''}
           ${tarea.feedback_doc ? `<div class="feedback"><strong>Retroalimentación:</strong> ${escapar(tarea.feedback_doc)}</div>` : ''}
@@ -719,10 +725,10 @@
       tarjeta.focus({ preventScroll: true });
     }
     async function cargarTareas() {
-      if ((!modoCurso && (!materiaId || !materia)) || tareasCargadas) return;
+      if ((!modoGrado && (!materiaId || !materia)) || tareasCargadas) return;
       document.getElementById('listaTareas').innerHTML = '<div class="empty">Cargando actividades…</div>';
       try {
-        const rutaTareas = modoCurso
+        const rutaTareas = modoGrado
           ? '/api/tareas/estudiante'
           : `/api/tareas/estudiante?materia=${encodeURIComponent(materiaId)}`;
         const data = await pedir(rutaTareas);
@@ -844,7 +850,7 @@
       cargarAsistencia();
     }
     async function cargarAsistencia() {
-      if (!matricula?.grupo_id) return;
+      if (!matricula?.grado_id) return;
       const mes = document.getElementById('mesAsistencia').value;
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return;
       const vista = document.getElementById('vistaAsistencia').value;
@@ -861,25 +867,25 @@
         if (vista === 'mes') {
           const consultasMes = Array.from({ length: 12 }, (_, indice) => {
             const mesAnio = `${anio}-${String(indice + 1).padStart(2, '0')}`;
-            return obtenerDatosAsistenciaEstudiante(`/api/asistencia-dia/totales?grupo_id=${encodeURIComponent(matricula.grupo_id)}&mes=${mesAnio}`);
+            return obtenerDatosAsistenciaEstudiante(`/api/asistencia-dia/totales?grado_id=${encodeURIComponent(matricula.grado_id)}&mes=${mesAnio}`);
           });
           const respuestas = await Promise.all([
-            obtenerDatosAsistenciaEstudiante(`/api/asistencia-dia?grupo_id=${encodeURIComponent(matricula.grupo_id)}&mes=${anio}-01`),
+            obtenerDatosAsistenciaEstudiante(`/api/asistencia-dia?grado_id=${encodeURIComponent(matricula.grado_id)}&mes=${anio}-01`),
             ...consultasMes,
-            obtenerDatosAsistenciaEstudiante(`/api/asistencia-dia/totales?grupo_id=${encodeURIComponent(matricula.grupo_id)}&anio=${anio}`),
+            obtenerDatosAsistenciaEstudiante(`/api/asistencia-dia/totales?grado_id=${encodeURIComponent(matricula.grado_id)}&anio=${anio}`),
           ]);
           respuestaMes = respuestas[0];
           mesesTotales = respuestas.slice(1, 13);
           totalesAnio = respuestas[13];
         } else {
           const peticiones = [
-            obtenerDatosAsistenciaEstudiante(`/api/asistencia-dia?grupo_id=${encodeURIComponent(matricula.grupo_id)}&mes=${encodeURIComponent(mes)}`),
-            obtenerDatosAsistenciaEstudiante(`/api/asistencia-dia/totales?grupo_id=${encodeURIComponent(matricula.grupo_id)}&mes=${encodeURIComponent(mes)}`),
+            obtenerDatosAsistenciaEstudiante(`/api/asistencia-dia?grado_id=${encodeURIComponent(matricula.grado_id)}&mes=${encodeURIComponent(mes)}`),
+            obtenerDatosAsistenciaEstudiante(`/api/asistencia-dia/totales?grado_id=${encodeURIComponent(matricula.grado_id)}&mes=${encodeURIComponent(mes)}`),
           ];
           if (usuario.rol !== 'acudiente') {
             const desde = `${mes}-01`;
             const hasta = fechaISO(new Date(anio, mesNum, 0));
-            const historialParams = new URLSearchParams({ desde, hasta });
+            const historialParams = new URLSearchParams({ desde, hasta, grado_id: matricula.grado_id });
             if (materiaId && materia) historialParams.set('materia_id', materiaId);
             peticiones.push(pedir(`/api/asistencia/estudiante/${encodeURIComponent(estudianteIdConsulta)}?${historialParams}`));
           }
@@ -892,7 +898,7 @@
         persona = transformada.persona;
         clases = transformada.clases;
         if (usuario.rol === 'acudiente' && persona) {
-          document.getElementById('cursoEstudiante').textContent =
+          document.getElementById('gradoEstudiante').textContent =
             `Asistencia de ${persona.nombre}`;
         }
         dibujarCalendario(
@@ -1105,7 +1111,7 @@
     }
 
     async function cargarNotas() {
-      const materiasNotas = modoCurso
+      const materiasNotas = modoGrado
         ? Array.from(new Map(materias.filter(item => item.materia_id)
           .map(item => [String(item.materia_id), item])).values())
         : (materiaId && materia ? [materia] : []);
@@ -1119,7 +1125,7 @@
       mostrarMensaje('mensajeNotas', '', '');
       try {
         const resultados = await Promise.all(materiasNotas.map(async item => {
-          const data = await pedir(`/api/notas/estudiante/${encodeURIComponent(usuario.id)}/materia/${encodeURIComponent(item.materia_id)}`);
+          const data = await pedir(`/api/notas/estudiante/${encodeURIComponent(usuario.id)}/materia/${encodeURIComponent(item.materia_id)}?grado_id=${encodeURIComponent(matricula.grado_id)}`);
           return {
             materia_id: item.materia_id,
             materia: item.materia || 'Materia',

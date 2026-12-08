@@ -36,7 +36,6 @@
   html[data-ui-motion="1"] *,html[data-ui-motion="1"] *::before,html[data-ui-motion="1"] *::after{animation:none !important;transition:none !important}
   html[data-ui-density="1"] .main{padding-top:0.6rem;gap:0.7rem}
   html[data-ui-density="1"] .topbar{padding-top:0.5rem;padding-bottom:0.5rem}
-  html[data-ui-density="1"] .sidebar{padding-top:0.8rem;padding-bottom:0.8rem}
   html[data-ui-density="1"] th,html[data-ui-density="1"] td{padding-top:0.2rem !important;padding-bottom:0.2rem !important}
   html[data-ui-density="1"] .modal{padding:1.25rem !important}
   html[data-ui-density="1"] .card-header{margin-bottom:0.5rem}
@@ -52,7 +51,7 @@
   html[data-ui-radius="0"]{--r-sm:3px;--r-md:6px;--r-lg:10px;--r-xl:14px}
   html[data-ui-radius="2"]{--r-sm:10px;--r-md:18px;--r-lg:26px;--r-xl:36px}
   </style>
-  <style>html.shell .sidebar{display:none}html.shell .topbar{display:flex;background:transparent;border:0;box-shadow:none;padding:0 0 0.6rem;justify-content:flex-end;align-items:center}html.shell .topbar>:first-child{display:none}html.shell .main{margin-left:0;padding:1rem;min-height:100vh}html.shell .btn[title="Ajustes y personalización"]{display:none}html.shell #btnFondo{display:none}html.shell .btn[title="Notificaciones"]{display:none}html.shell .btn[onclick="cerrarSesion()"]{display:none}html.shell .sia-fondo{display:none}</style>
+  <style>html.shell .topbar{display:flex;background:transparent;border:0;box-shadow:none;padding:0 0 0.6rem;justify-content:flex-end;align-items:center}html.shell .topbar>:first-child{display:none}html.shell .main{margin-left:0;padding:1rem;min-height:100vh}html.shell .btn[title="Ajustes y personalización"]{display:none}html.shell #btnFondo{display:none}html.shell .btn[title="Notificaciones"]{display:none}html.shell .btn[onclick="cerrarSesion()"]{display:none}html.shell .sia-fondo{display:none}</style>
   <script>if(/[?&]shell=1/.test(location.search))document.documentElement.className+=' shell';</script>
 <style>
   /* SIA · Ajustes y personalización (overlay en todas las páginas) */
@@ -366,57 +365,6 @@ var miniFondos = '';
       background: linear-gradient(135deg, rgba(8,16,50,0.62) 0%, rgba(25,8,60,0.50) 50%, rgba(5,28,72,0.58) 100%);
     }
 
-    /* SIDEBAR */
-    .sidebar {
-      position: fixed; top: 0; left: 0; bottom: 0; width: 230px; z-index: 100;
-      display: flex; flex-direction: column; padding: 1.5rem 1rem;
-      background: var(--sidebar-bg);
-      backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
-      border-right: 1px solid var(--glass-border);
-    }
-    .sidebar-logo { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem; margin-bottom: 2rem; }
-    .sidebar-logo img { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 0 8px rgba(147,197,253,0.5)); }
-    .logo-fallback {
-      width: 38px; height: 38px; border-radius: 10px;
-      background: linear-gradient(135deg,var(--blue),var(--purple));
-      display: flex; align-items: center; justify-content: center;
-      font-family: var(--font-d); font-weight: 800; font-size: 17px; color: white;
-    }
-    .logo-txt .sigla {
-      font-family: var(--font-d); font-size: 1.5rem; font-weight: 800;
-      background: linear-gradient(135deg, var(--blue-light), #C4B5FD);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-    }
-    .logo-txt .rol { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.10em; text-transform: uppercase; color: var(--text-3); }
-
-    .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-    .nav-section { font-size: 0.60rem; font-weight: 700; letter-spacing: 0.10em; text-transform: uppercase; color: var(--text-3); padding: 1rem 0.6rem 0.4rem; }
-    .nav-item {
-      display: flex; align-items: center; gap: 0.65rem; padding: 0.6rem 0.75rem;
-      border-radius: var(--r-md); font-size: 0.84rem; font-weight: 500; color: var(--text-2);
-      cursor: pointer; text-decoration: none; transition: background 150ms, color 150ms;
-    }
-    .nav-item:hover { background: var(--glass-bg); color: var(--text-1); }
-    .nav-item.activo { background: rgba(59,130,246,0.22); color: var(--blue-light); border: 1px solid rgba(59,130,246,0.30); }
-    .nav-icon { width: 16px; height: 16px; flex-shrink: 0; }
-
-    .sidebar-profile {
-      margin-top: auto; border-top: 1px solid var(--glass-border);
-      display: flex; align-items: center; gap: 0.65rem;
-      padding: 0.75rem 0.5rem; border-radius: var(--r-md); cursor: pointer; transition: background 150ms;
-    }
-    .sidebar-profile:hover { background: var(--glass-bg); }
-    .avatar-sm {
-      width: 34px; height: 34px; border-radius: var(--r-full);
-      border: 2px solid var(--glass-border); background: rgba(59,130,246,0.25);
-      display: flex; align-items: center; justify-content: center;
-      font-family: var(--font-d); font-weight: 700; font-size: 13px; color: var(--blue-light);
-      flex-shrink: 0; overflow: hidden;
-    }
-    .avatar-sm img { width: 100%; height: 100%; object-fit: cover; }
-    .profile-name { font-size: 0.82rem; font-weight: 600; color: var(--text-1); }
-    .profile-role { font-size: 0.68rem; color: var(--text-3); }
-
     /* MAIN */
     .main { position: relative; z-index: 1; margin-left: 230px; min-height: 100vh; padding: 1.75rem 2rem; display: flex; flex-direction: column; gap: 1.25rem; }
 
@@ -476,7 +424,7 @@ var miniFondos = '';
 
     .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 1rem; padding: 1.25rem 1.4rem; }
 
-    /* CÓDIGO DEL CURSO */
+    /* CÓDIGO DEL GRADO */
     .codigo-box {
       display: flex; align-items: center; gap: 0.75rem;
       padding: 0.9rem 1.1rem; background: rgba(0,0,0,0.25);
@@ -518,7 +466,6 @@ var miniFondos = '';
     .ani { animation: fadeUp 350ms ease both; }
 
     @media (max-width: 900px) {
-      .sidebar { display: none; }
       .main { margin-left: 0; padding: 1rem; }
       .grid-3 { grid-template-columns: 1fr; }
     }
@@ -610,62 +557,13 @@ var miniFondos = '';
   </style>
   <script src="sia-sesion.js"></script>
   <script src="sia-utils.js"></script>
+  <link rel="stylesheet" href="css/sidebar.css">
 </head>
 <body>
+<script src="js/sidebar.js"></script>
 
 <div class="sia-fondo" id="siaFondo"></div>
 
-<!-- SIDEBAR -->
-<aside class="sidebar">
-  <div class="sidebar-logo">
-<img src="static/logo/SIA_LOGO.svg?v=2" id="logoInstImg" alt="SIA" onerror="this.style.display='none';document.getElementById('logoFb').style.display='flex'" />
-    <div class="logo-fallback" id="logoFb" style="display:none">S</div>
-    <input type="file" id="inputLogoInst" accept="image/jpeg,image/png,image/webp" style="display:none">
-    <div class="logo-txt">
-      <div class="sigla">SIA</div>
-      <div class="rol" id="sidebarRol">Docente</div>
-    </div>
-  </div>
-  <nav class="sidebar-nav">
-    <div class="nav-section">Principal</div>
-    <a class="nav-item" href="dashboard.html">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-      Dashboard
-    </a>
-    <a class="nav-item activo" href="mis-clases.html">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-      Mis clases
-    </a>
-    <a class="nav-item" href="#">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-      Tareas
-    </a>
-    <div class="nav-section">Académico</div>
-    <a class="nav-item" href="#">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-      Notas
-    </a>
-    <a class="nav-item" href="#">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-      Asistencia
-    </a>
-    <a class="nav-item" href="comunicados.html">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
-      Comunicados
-    </a>
-    <a class="nav-item" href="calendario.html">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
-      Calendario
-    </a>
-  </nav>
-  <div class="sidebar-profile">
-    <div class="avatar-sm" id="sidebarAvatar">D</div>
-    <div>
-      <div class="profile-name" id="perfilNombre">Docente</div>
-      <div class="profile-role">Ver perfil</div>
-    </div>
-  </div>
-</aside>
 
 <!-- MAIN -->
 <main class="main">
@@ -673,31 +571,31 @@ var miniFondos = '';
   <div class="glass topbar ani">
     <div>
       <div class="topbar-titulo">Mis clases</div>
-      <div class="topbar-sub">Tus materias asignadas y, si diriges un curso, su código para compartir</div>
+      <div class="topbar-sub">Tus materias asignadas y, si diriges un grado, su código de matrícula</div>
     </div>
     <button type="button" class="btn btn-ghost" title="Ajustes y personalización" onclick="abrirAjustes()" style="width:36px;height:36px;padding:0">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
   </div>
 
-<!-- Tus cursos: al entrar solo se muestra la lista; el detalle aparece al elegir -->
-  <div class="glass ani" id="cardListaCursos">
+<!-- Tus grados: al entrar solo se muestra la lista; el detalle aparece al elegir -->
+  <div class="glass ani" id="cardListaGrados">
     <div class="card-header">
       <div>
-        <div class="card-titulo">Tus cursos</div>
-        <div class="card-sub">El curso que diriges y los grupos donde dictas. Escoge uno para ver su detalle, sus materias y su horario.</div>
+        <div class="card-titulo">Tus grados</div>
+        <div class="card-sub">El grado que diriges y los grados donde dictas. Escoge uno para ver su detalle, sus materias y su horario.</div>
       </div>
     </div>
-    <div id="listaCursos" style="padding:0 1.4rem 1.4rem;display:flex;flex-direction:column;gap:0.6rem">
-      <div class="empty">Cargando cursos…</div>
+    <div id="listaGrados" style="padding:0 1.4rem 1.4rem;display:flex;flex-direction:column;gap:0.6rem">
+      <div class="empty">Cargando grados…</div>
     </div>
   </div>
 
-  <!-- Curso que diriges (solo visible si es director de curso) -->
+  <!-- Grado que diriges (solo visible si es director de grado) -->
   <div class="glass ani" id="cardDirector" style="display:none">
     <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
       <div>
-        <div class="card-titulo">Curso que diriges</div>
+        <div class="card-titulo">Grado que diriges</div>
         <div class="card-sub" id="directorSub">—</div>
       </div>
       <span class="sala-badge" id="badgeCodigoEstado">—</span>
@@ -712,17 +610,17 @@ var miniFondos = '';
         <div class="stat-mini-label">Cupo máximo</div>
       </div>
       <div class="stat-mini">
-        <div class="stat-mini-num" id="dirGrado">—</div>
-        <div class="stat-mini-label">Grado</div>
+        <div class="stat-mini-num" id="dirCurso">—</div>
+        <div class="stat-mini-label">Curso</div>
       </div>
     </div>
     <div style="padding:0 1.4rem 1.4rem;display:flex;flex-direction:column;gap:0.6rem">
-      <span style="font-size:0.68rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-3)">Código para tus estudiantes</span>
+      <span style="font-size:0.68rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-3)">Código de matrícula del grado</span>
       <div class="codigo-box" id="codigoBox" title="Clic para copiar">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;color:var(--blue-light)"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
         <div>
           <div class="codigo-txt" id="codigoTxt">—</div>
-          <div class="codigo-hint">Con este código, tus estudiantes se matriculan directamente a este curso y quedan inscritos en todas tus materias.</div>
+          <div class="codigo-hint">Con este código, tus estudiantes se matriculan directamente a este grado y quedan inscritos en todas tus materias.</div>
         </div>
       </div>
       <div style="display:flex;gap:0.5rem;margin-top:0.2rem">
@@ -732,11 +630,11 @@ var miniFondos = '';
     </div>
   </div>
 
-  <!-- Estudiantes que se han unido a tu curso (solo director) -->
+  <!-- Estudiantes que se han unido a tu grado (solo director) -->
   <div class="glass ani" id="cardEstudiantes" style="display:none">
     <div class="card-header">
       <div>
-        <div class="card-titulo">Estudiantes de tu curso</div>
+        <div class="card-titulo">Estudiantes de tu grado</div>
         <div class="card-sub">Quiénes se han unido con el código. Clic en un estudiante para ver su detalle por materia.</div>
       </div>
     </div>
@@ -748,7 +646,7 @@ var miniFondos = '';
             <th>Documento</th>
             <th>Fallas</th>
             <th>Promedio</th>
-            <th>Código</th>
+            <th>Código de matrícula</th>
             <th>Acciones</th>
           </tr>
         </thead>
@@ -759,12 +657,12 @@ var miniFondos = '';
     </div>
   </div>
 
-  <!-- Detalle del curso (solo director): promedio de notas del periodo -->
-  <div class="glass ani" id="cardDetalleCurso" style="display:none">
+  <!-- Detalle del grado (solo director): promedio de notas del periodo -->
+  <div class="glass ani" id="cardDetalleGrado" style="display:none">
     <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap">
       <div>
-        <div class="card-titulo">Detalle del curso</div>
-        <div class="card-sub" id="detalleCursoSub">Promedio de notas del periodo</div>
+        <div class="card-titulo">Detalle del grado</div>
+        <div class="card-sub" id="detalleGradosub">Promedio de notas del periodo</div>
       </div>
       <button class="btn btn-amber btn-sm" id="btnInformeDidactico" onclick="descargarInformeDidactico()">Informe didáctico</button>
     </div>
@@ -783,8 +681,8 @@ var miniFondos = '';
         </tbody>
       </table>
     </div>
-    <!-- Chat del curso (Ronda F, F5): aquí se monta el chat del grupo abierto -->
-    <div id="chatCursoContenedor" style="padding: 0 1.2rem 1.2rem"></div>
+    <!-- Chat del grado (Ronda F, F5): aquí se monta el chat del grado abierto -->
+    <div id="chatGradoContenedor" style="padding: 0 1.2rem 1.2rem"></div>
   </div>
 
   <!-- Detalle de un estudiante: desglose por materia (solo director) -->
@@ -800,10 +698,10 @@ var miniFondos = '';
           Reporte
         </button>
         <button class="btn btn-primary btn-sm"
-          onclick="abrirModalBoletin(detalleEstudianteIdActual, document.getElementById('detalleEstudianteNombre').textContent, grupoDirigido.id)">
+          onclick="abrirModalBoletin(detalleEstudianteIdActual, document.getElementById('detalleEstudianteNombre').textContent, gradoDirigido.id)">
           Mostrar informe
         </button>
-        <button class="btn btn-ghost btn-sm" onclick="volverAVistaCurso()">← Volver al curso</button>
+        <button class="btn btn-ghost btn-sm" onclick="volverAVistaGrado()">← Volver al grado</button>
       </div>
     </div>
     <div class="tabla-wrap" style="padding: 0.75rem 0 0.5rem">
@@ -823,21 +721,21 @@ var miniFondos = '';
     </div>
   </div>
 
-  <!-- Trabajos del curso (solo director) -->
+  <!-- Trabajos del grado (solo director) -->
   <div class="glass ani" id="cardTrabajos" style="display:none">
     <div class="card-header">
       <div class="card-titulo">Trabajos</div>
-      <div class="card-sub">Pizarrón compartido del curso</div>
+      <div class="card-sub">Pizarrón compartido del grado</div>
     </div>
     <div style="padding:0 1.4rem 1.4rem;display:flex;gap:0.6rem;flex-wrap:wrap">
-      <button class="btn btn-ghost" onclick="abrirPizarron()">📝 Pizarrón del curso</button>
-      <button class="btn btn-ghost" onclick="abrirVideollamadaCursoDirector()">🎥 Videollamada del curso</button>
+      <button class="btn btn-ghost" onclick="abrirPizarron()">Pizarrón del grado</button>
+      <button class="btn btn-ghost" onclick="abrirVideollamadaGradoDirector()">Videollamada del grado</button>
     </div>
   </div>
 
   <div class="glass ani" id="cardMateriasDictadasDirector" style="display:none">
     <div class="card-header">
-      <div class="card-titulo">Materias que dictas en este curso</div>
+      <div class="card-titulo">Materias que dictas en este grado</div>
       <div class="card-sub">Abre una materia para ver estudiantes y administrar su plan de estudio.</div>
     </div>
     <div id="listaMateriasDictadasDirector" style="padding:0 1.4rem 0.6rem">
@@ -865,11 +763,11 @@ var miniFondos = '';
     </div>
   </div>
 
-  <!-- Horario de mi curso (solo director): asigna materias por hora usando
+  <!-- Horario de mi grado (solo director): asigna materias por hora usando
        las horas de trabajo que definió el admin) -->
   <div class="glass ani" id="cardHorarioDirector" style="display:none">
     <div class="card-header">
-      <div class="card-titulo">Horario de mi curso</div>
+      <div class="card-titulo">Horario de mi grado</div>
       <div class="card-sub">Asigna una materia a cada hora de la plantilla de tu institución. No puedes inventar horas: usa las definidas por el administrador.</div>
     </div>
     <div class="msg" id="msgHorarioDirector" style="margin:0 1.4rem"></div>
@@ -878,11 +776,11 @@ var miniFondos = '';
     </div>
   </div>
 
-  <!-- Materias de tu curso (solo director): crearlas y asignar docentes -->
+  <!-- Materias de tu grado (solo director): crearlas y asignar docentes -->
   <div class="glass ani" id="cardMateriasDirector" style="display:none">
     <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
       <div>
-        <div class="card-titulo">Materias de tu curso</div>
+        <div class="card-titulo">Materias de tu grado</div>
         <div class="card-sub">Crea materias para tu salón. El administrador asigna quién las dicta.</div>
       </div>
       <button class="btn btn-ghost btn-sm" onclick="abrirModalMateriaDirector()">+ Nueva materia</button>
@@ -901,13 +799,13 @@ var miniFondos = '';
     </div>
   </div>
 
-  <!-- Modal: nueva materia para el curso del director -->
+  <!-- Modal: nueva materia para el grado del director -->
   <div class="modal-overlay" id="modalMateriaDirector" style="display:none">
     <div class="glass modal-box" style="max-width:480px">
       <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
         <div>
-          <div class="card-titulo">Nueva materia para tu curso</div>
-          <div class="card-sub">Se creará directamente en tu salón y en su grado.</div>
+          <div class="card-titulo">Nueva materia para tu grado</div>
+          <div class="card-sub">Se creará directamente en tu salón y en su curso.</div>
         </div>
         <button class="btn btn-ghost btn-sm" onclick="cerrarModalMateriaDirector()">Cerrar</button>
       </div>
@@ -929,21 +827,21 @@ var miniFondos = '';
     </div>
   </div>
 
-  <!-- Modal: elegir materia para la videollamada del curso (solo director) -->
-  <div class="modal-overlay" id="modalVideollamadaCurso" style="display:none">
+  <!-- Modal: elegir materia para la videollamada del grado (solo director) -->
+  <div class="modal-overlay" id="modalVideollamadaGrado" style="display:none">
     <div class="glass modal-box" style="max-width:440px">
       <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
         <div>
-          <div class="card-titulo">Videollamada del curso</div>
+          <div class="card-titulo">Videollamada del grado</div>
           <div class="card-sub">Elige la materia a la que pertenece la sala.</div>
         </div>
-        <button class="btn btn-ghost btn-sm" onclick="cerrarModalVideollamadaCurso()">Cerrar</button>
+        <button class="btn btn-ghost btn-sm" onclick="cerrarModalVideollamadaGrado()">Cerrar</button>
       </div>
       <div style="padding:0 1.4rem 1.4rem;display:flex;flex-direction:column;gap:0.9rem">
-        <select id="selVideollamadaCurso"></select>
+        <select id="selVideollamadaGrado"></select>
         <div style="display:flex;justify-content:flex-end;gap:0.5rem">
-          <button class="btn btn-ghost btn-sm" onclick="cerrarModalVideollamadaCurso()">Cancelar</button>
-          <button class="btn btn-primary btn-sm" onclick="confirmarVideollamadaCurso()">Abrir videollamada</button>
+          <button class="btn btn-ghost btn-sm" onclick="cerrarModalVideollamadaGrado()">Cancelar</button>
+          <button class="btn btn-primary btn-sm" onclick="confirmarVideollamadaGrado()">Abrir videollamada</button>
         </div>
       </div>
     </div>
@@ -987,7 +885,7 @@ var miniFondos = '';
         <div>
           <label style="display:block;font-size:0.78rem;color:var(--text-2);margin-bottom:4px">Profesor que dicta</label>
           <select id="franjaDirecDocente"></select>
-          <small style="display:block;font-size:0.72rem;color:var(--text-3);margin-top:2px">Solo los profesores asignados a la materia en este curso.</small>
+          <small style="display:block;font-size:0.72rem;color:var(--text-3);margin-top:2px">Solo los profesores asignados a la materia en este grado.</small>
         </div>
         <div>
           <label style="display:block;font-size:0.78rem;color:var(--text-2);margin-bottom:4px">Aula (opcional)</label>
@@ -1005,7 +903,7 @@ var miniFondos = '';
   <div class="glass ani" id="cardMisMaterias" style="display:none;animation-delay:80ms">
     <div class="card-header">
       <div class="card-titulo">Materias que dictas</div>
-      <div class="card-sub">Grados y grupos donde tienes clase asignada. Clic en una materia para ver fallas y promedio de sus estudiantes.</div>
+      <div class="card-sub">Cursos y grados donde tienes clase asignada. Clic en una materia para ver fallas y promedio de sus estudiantes.</div>
     </div>
     <div id="listaMaterias">
       <div class="empty">Cargando...</div>
@@ -1040,50 +938,50 @@ var miniFondos = '';
     </div>
   </div>
 
-  <!-- Detalle de un curso donde dictas (no es el curso que diriges) -->
-  <div class="glass ani" id="cardCursoDictado" style="display:none">
+  <!-- Detalle de un grado donde dictas (no es el grado que diriges) -->
+  <div class="glass ani" id="cardGradoDictado" style="display:none">
     <div class="card-header">
       <div>
-        <div class="card-titulo" id="cursoDictadoTitulo">—</div>
-        <div class="card-sub" id="cursoDictadoSub">—</div>
+        <div class="card-titulo" id="gradoDictadoTitulo">—</div>
+        <div class="card-sub" id="gradoDictadoSub">—</div>
       </div>
     </div>
     <div style="padding:0 1.4rem 0.9rem;display:flex;gap:0.9rem;flex-wrap:wrap">
       <div class="stat-mini">
-        <div class="stat-mini-num" id="cursoDictadoEstudiantes">—</div>
+        <div class="stat-mini-num" id="gradoDictadoEstudiantes">—</div>
         <div class="stat-mini-label">Estudiantes</div>
       </div>
       <div class="stat-mini">
-        <div class="stat-mini-num" id="cursoDictadoMaterias">—</div>
+        <div class="stat-mini-num" id="gradoDictadoMaterias">—</div>
         <div class="stat-mini-label">Materias tuyas</div>
       </div>
     </div>
     <div style="padding:0 1.4rem 0.5rem;font-size:0.7rem;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-3)">Materias que dictas aquí</div>
-    <div id="listaMateriasCurso" style="padding:0 1.4rem 1.2rem"></div>
-    <div class="tabla-wrap" id="horarioCursoDictadoWrap" style="display:none;padding:0 1.4rem 1.4rem"></div>
+    <div id="listaMateriasGrado" style="padding:0 1.4rem 1.2rem"></div>
+    <div class="tabla-wrap" id="horarioGradoDictadoWrap" style="display:none;padding:0 1.4rem 1.4rem"></div>
   </div>
 
   <div class="glass ani" id="cardAsistenciaDia" style="display:none">
     <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.7rem;flex-wrap:wrap">
       <div>
         <div class="card-titulo">Lista de asistencia</div>
-        <div class="card-sub" id="asistenciaDiaCursoSub">Una lista compartida para todo el curso</div>
+        <div class="card-sub" id="asistenciaDiaGradosub">Una lista compartida para todo el grado</div>
       </div>
       <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.78rem;color:var(--text-2)">
         Vista
-        <select id="asistenciaDiaVista" onchange="cargarAsistenciaDia(cursoActivo)">
+        <select id="asistenciaDiaVista" onchange="cargarAsistenciaDia(gradoActivo)">
           <option value="dia">Día</option>
           <option value="mes">Mes</option>
         </select>
       </label>
       <label style="display:flex;align-items:center;gap:0.5rem;font-size:0.78rem;color:var(--text-2)">
         Año lectivo y mes
-        <input type="month" id="asistenciaDiaMes" onchange="cargarAsistenciaDia(cursoActivo)">
+        <input type="month" id="asistenciaDiaMes" onchange="cargarAsistenciaDia(gradoActivo)">
       </label>
     </div>
     <div id="msgAsistenciaDia" class="msg" role="status" aria-live="polite" style="margin:0 1.4rem 0.75rem"></div>
     <div class="asis-dia-wrap" id="asistenciaDiaTabla">
-      <div class="empty">Selecciona un curso para cargar la asistencia.</div>
+      <div class="empty">Selecciona un grado para cargar la asistencia.</div>
     </div>
     <div id="asistenciaDiaHistorico" style="padding:0 1.4rem 1.2rem"></div>
   </div>
@@ -1358,97 +1256,97 @@ async function aplicarFondoGuardado() {
 })();
 
 /* ══════════════════════════════════
-   CURSO QUE DIRIGE (si aplica)
+   GRADO QUE DIRIGE (si aplica)
 ══════════════════════════════════ */
-let grupoDirigido = null;
+let gradoDirigido = null;
 let detalleEstudianteIdActual = null;
 let materiaActualId = null;
-let materiaActualGrupoId = null;
-let materiaOrigenCurso = null;
+let materiaActualGradoId = null;
+let materiaOrigenGrado = null;
 let MIS_MATERIAS = [];
-let solicitudMisCursos = 0;
+let solicitudMisGrados = 0;
 let solicitudMisMaterias = 0;
-let solicitudAbrirCurso = 0;
+let solicitudAbrirGrado = 0;
 
-// Estado de la vista por cursos
-let misCursosCache = [];
-let cursoActivo = null;             // grupo_id abierto en este momento
-let materiaCursoActivo = null;      // grupo del curso "Dictas" en detalle
+// Estado de la vista por grados
+let misGradosCache = [];
+let gradoActivo = null;             // grado_id abierto en este momento
+let materiaGradoActivo = null;      // grado del grado "Dictas" en detalle
 let areasCache = [];
-let asistenciaDiaCursoActivo = null;
+let asistenciaDiaGradoActivo = null;
 let asistenciaDiaEstudiantes = [];
 let asistenciaDiaClases = [];
 let asistenciaDiaSeleccionadaPorFecha = {};
 let objetivoJustificacionAsistencia = null;
 let solicitudAsistenciaDia = 0;
 
-function cerrarCardsCurso() {
-  ['cardDirector', 'cardEstudiantes', 'cardDetalleCurso', 'cardTrabajos',
+function cerrarCardsGrado() {
+  ['cardDirector', 'cardEstudiantes', 'cardDetalleGrado', 'cardTrabajos',
    'cardHorarioDirector', 'cardMateriasDirector', 'cardMateriasDictadasDirector', 'cardMisMaterias',
-   'cardDetalleMateria', 'cardCursoDictado', 'cardAsistenciaDia'].forEach(id => {
+   'cardDetalleMateria', 'cardGradoDictado', 'cardAsistenciaDia'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = 'none';
   });
 }
 
-let cursoCardEl = null;
-function marcarCursoCard(el, seleccion) {
-  if (cursoCardEl) {
-    cursoCardEl.style.borderColor = 'rgba(255,255,255,0.10)';
-    cursoCardEl.style.background = 'rgba(255,255,255,0.05)';
+let gradoCardEl = null;
+function marcarGradoCard(el, seleccion) {
+  if (gradoCardEl) {
+    gradoCardEl.style.borderColor = 'rgba(255,255,255,0.10)';
+    gradoCardEl.style.background = 'rgba(255,255,255,0.05)';
   }
   if (el && seleccion) {
-    cursoCardEl = el;
-    cursoCardEl.style.borderColor = 'rgba(74,144,217,0.7)';
-    cursoCardEl.style.background = 'rgba(74,144,217,0.15)';
+    gradoCardEl = el;
+    gradoCardEl.style.borderColor = 'rgba(74,144,217,0.7)';
+    gradoCardEl.style.background = 'rgba(74,144,217,0.15)';
   } else {
-    cursoCardEl = null;
+    gradoCardEl = null;
   }
 }
 
-async function abrirCurso(grupoId, esDirector, el) {
-  if (cursoActivo === grupoId) {
-    solicitudAbrirCurso += 1;
-    cursoActivo = null;
-    cerrarCardsCurso();
-    marcarCursoCard(null, false);
-    if (window.SIAChatCurso) window.SIAChatCurso.desmontar();
-    const cont = document.getElementById('listaCursos');
+async function abrirGrado(gradoId, esDirector, el) {
+  if (gradoActivo === gradoId) {
+    solicitudAbrirGrado += 1;
+    gradoActivo = null;
+    cerrarCardsGrado();
+    marcarGradoCard(null, false);
+    if (window.SIAChatGrado) window.SIAChatGrado.desmontar();
+    const cont = document.getElementById('listaGrados');
     if (cont) cont.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
 
-  const solicitud = ++solicitudAbrirCurso;
-  cursoActivo = grupoId;
-  cerrarCardsCurso();
+  const solicitud = ++solicitudAbrirGrado;
+  gradoActivo = gradoId;
+  cerrarCardsGrado();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 
-  const [cursosCargados, materiasCargadas] = await Promise.all([
-    cargarMisCursos(),
+  const [gradosCargados, materiasCargadas] = await Promise.all([
+    cargarMisGrados(),
     cargarMisMaterias(),
   ]);
-  if (solicitud !== solicitudAbrirCurso) return;
-  if (!cursosCargados || !materiasCargadas) {
-    cursoActivo = null;
+  if (solicitud !== solicitudAbrirGrado) return;
+  if (!gradosCargados || !materiasCargadas) {
+    gradoActivo = null;
     return;
   }
 
-  const cursoActualizado = misCursosCache.find(c => c.grupo_id === grupoId);
-  if (!cursoActualizado) {
-    cursoActivo = null;
-    marcarCursoCard(null, false);
-    alert('Este curso ya no está entre tus cursos asignados. La lista se actualizó.');
+  const gradoActualizado = misGradosCache.find(c => c.grado_id === gradoId);
+  if (!gradoActualizado) {
+    gradoActivo = null;
+    marcarGradoCard(null, false);
+    alert('Este grado ya no está entre tus grados asignados. La lista se actualizó.');
     return;
   }
-  esDirector = cursoActualizado.es_director;
-  el = Array.from(document.querySelectorAll('#listaCursos [data-grupo-id]'))
-    .find(card => card.dataset.grupoId === grupoId) || el;
-  marcarCursoCard(el, true);
+  esDirector = gradoActualizado.es_director;
+  el = Array.from(document.querySelectorAll('#listaGrados [data-grado-id]'))
+    .find(card => card.dataset.gradoId === gradoId) || el;
+  marcarGradoCard(el, true);
 
   if (esDirector) {
-    if (!grupoDirigido) await cargarMiGrupoDirector();
-    if (!grupoDirigido) { alert('No se pudo cargar tu curso dirigido.'); return; }
-    ['cardDirector', 'cardEstudiantes', 'cardDetalleCurso', 'cardTrabajos',
+    if (!gradoDirigido) await cargarMiGradoDirector();
+    if (!gradoDirigido) { alert('No se pudo cargar tu grado dirigido.'); return; }
+    ['cardDirector', 'cardEstudiantes', 'cardDetalleGrado', 'cardTrabajos',
      'cardHorarioDirector', 'cardMateriasDirector', 'cardMateriasDictadasDirector'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.style.display = '';
@@ -1457,25 +1355,25 @@ async function abrirCurso(grupoId, esDirector, el) {
     if (!horarioDirFranjas.length) cargarHorarioDirector();
     await cargarMateriasDirector();
   } else {
-    materiaCursoActivo = grupoId;
-    document.getElementById('cardCursoDictado').style.display = '';
-    await renderCursoDictado(grupoId);
+    materiaGradoActivo = gradoId;
+    document.getElementById('cardGradoDictado').style.display = '';
+    await renderGradoDictado(gradoId);
   }
 
-  asistenciaDiaCursoActivo = grupoId;
+  asistenciaDiaGradoActivo = gradoId;
   document.getElementById('cardAsistenciaDia').style.display = '';
-  const cursoAsistencia = misCursosCache.find(c => c.grupo_id === grupoId);
-  document.getElementById('asistenciaDiaCursoSub').textContent =
-    `${cursoAsistencia?.codigo || 'Curso'} · marcas por clase del horario`;
+  const gradoAsistencia = misGradosCache.find(c => c.grado_id === gradoId);
+  document.getElementById('asistenciaDiaGradosub').textContent =
+    `${gradoAsistencia?.codigo || 'Grado'} · marcas por clase del horario`;
   const mesInput = document.getElementById('asistenciaDiaMes');
   if (!mesInput.value) {
     const hoy = new Date();
     mesInput.value = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
   }
-  await cargarAsistenciaDia(grupoId);
+  await cargarAsistenciaDia(gradoId);
 
-  // Chat del curso (Ronda F, F5): se monta al abrir el curso y se quita al cerrarlo.
-  if (window.SIAChatCurso) window.SIAChatCurso.montar(grupoId);
+  // Chat del grado (Ronda F, F5): se monta al abrir el grado y se quita al cerrarlo.
+  if (window.SIAChatGrado) window.SIAChatGrado.montar(gradoId);
 }
 
 const ESTADOS_ASISTENCIA_DIA = [
@@ -1507,8 +1405,8 @@ function esFinDeSemanaAsistenciaDia(fecha) {
   return dia === 0 || dia === 6;
 }
 
-async function cargarAsistenciaDia(grupoId = asistenciaDiaCursoActivo) {
-  if (!grupoId) return;
+async function cargarAsistenciaDia(gradoId = asistenciaDiaGradoActivo) {
+  if (!gradoId) return;
   const mes = document.getElementById('asistenciaDiaMes').value;
   const vista = document.getElementById('asistenciaDiaVista').value;
   const tabla = document.getElementById('asistenciaDiaTabla');
@@ -1526,12 +1424,12 @@ async function cargarAsistenciaDia(grupoId = asistenciaDiaCursoActivo) {
       const anio = mes.slice(0, 4);
       const consultasMes = Array.from({ length: 12 }, (_, indice) => {
         const mesAnio = `${anio}-${String(indice + 1).padStart(2, '0')}`;
-        return obtenerDatosAsistenciaDia(`/api/asistencia-dia/totales?grupo_id=${encodeURIComponent(grupoId)}&mes=${mesAnio}`);
+        return obtenerDatosAsistenciaDia(`/api/asistencia-dia/totales?grado_id=${encodeURIComponent(gradoId)}&mes=${mesAnio}`);
       });
       const [respuestaMes, ...resultados] = await Promise.all([
-        obtenerDatosAsistenciaDia(`/api/asistencia-dia?grupo_id=${encodeURIComponent(grupoId)}&mes=${anio}-01`),
+        obtenerDatosAsistenciaDia(`/api/asistencia-dia?grado_id=${encodeURIComponent(gradoId)}&mes=${anio}-01`),
         ...consultasMes,
-        obtenerDatosAsistenciaDia(`/api/asistencia-dia/totales?grupo_id=${encodeURIComponent(grupoId)}&anio=${anio}`),
+        obtenerDatosAsistenciaDia(`/api/asistencia-dia/totales?grado_id=${encodeURIComponent(gradoId)}&anio=${anio}`),
       ]);
       const normalizada = normalizarRespuestaAsistenciaDia(respuestaMes);
       estudiantes = normalizada.estudiantes;
@@ -1541,8 +1439,8 @@ async function cargarAsistenciaDia(grupoId = asistenciaDiaCursoActivo) {
       totalesAnio = resultados[12];
     } else {
       const [respuestaMes, respuestaTotales] = await Promise.all([
-        obtenerDatosAsistenciaDia(`/api/asistencia-dia?grupo_id=${encodeURIComponent(grupoId)}&mes=${encodeURIComponent(mes)}`),
-        obtenerDatosAsistenciaDia(`/api/asistencia-dia/totales?grupo_id=${encodeURIComponent(grupoId)}&mes=${encodeURIComponent(mes)}`),
+        obtenerDatosAsistenciaDia(`/api/asistencia-dia?grado_id=${encodeURIComponent(gradoId)}&mes=${encodeURIComponent(mes)}`),
+        obtenerDatosAsistenciaDia(`/api/asistencia-dia/totales?grado_id=${encodeURIComponent(gradoId)}&mes=${encodeURIComponent(mes)}`),
       ]);
       const normalizada = normalizarRespuestaAsistenciaDia(respuestaMes);
       estudiantes = normalizada.estudiantes;
@@ -1550,16 +1448,16 @@ async function cargarAsistenciaDia(grupoId = asistenciaDiaCursoActivo) {
       registros = normalizada.registros;
       totalesMes = respuestaTotales;
     }
-    if (solicitud !== solicitudAsistenciaDia || cursoActivo !== grupoId
+    if (solicitud !== solicitudAsistenciaDia || gradoActivo !== gradoId
       || document.getElementById('asistenciaDiaMes').value !== mes
       || document.getElementById('asistenciaDiaVista').value !== vista) return;
-    asistenciaDiaCursoActivo = grupoId;
+    asistenciaDiaGradoActivo = gradoId;
     asistenciaDiaEstudiantes = estudiantes;
     asistenciaDiaClases = clases;
     if (vista === 'mes') renderizarResumenMesAsistencia(mes.slice(0, 4), totalesMes, totalesAnio);
     else renderizarAsistenciaDia(mes, totalesMes);
   } catch (err) {
-    if (solicitud !== solicitudAsistenciaDia || cursoActivo !== grupoId
+    if (solicitud !== solicitudAsistenciaDia || gradoActivo !== gradoId
       || document.getElementById('asistenciaDiaMes').value !== mes
       || document.getElementById('asistenciaDiaVista').value !== vista) return;
     tabla.innerHTML = '<div class="empty">No se pudo cargar la lista de asistencia.</div>';
@@ -1716,7 +1614,7 @@ function renderizarAsistenciaDia(mes, totales) {
 
   if (!asistenciaDiaEstudiantes.length) {
     document.getElementById('asistenciaDiaTabla').innerHTML =
-      '<div class="empty">No hay estudiantes matriculados activos en este curso.</div>';
+      '<div class="empty">No hay estudiantes matriculados activos en este grado.</div>';
     return;
   }
 
@@ -1859,7 +1757,7 @@ async function cambiarEstadoAsistenciaDia(select) {
       method: 'PUT',
       headers,
       body: JSON.stringify({
-        grupo_id: asistenciaDiaCursoActivo,
+        grado_id: asistenciaDiaGradoActivo,
         bloque_id: select.dataset.claseId,
         estudiante_id: select.dataset.estudianteId,
         fecha: select.dataset.fecha,
@@ -1869,7 +1767,7 @@ async function cambiarEstadoAsistenciaDia(select) {
     const data = await res.json();
     if (!res.ok || !data.ok) throw new Error(data.mensaje || 'No se pudo guardar la asistencia.');
     mostrarMensajeAsistenciaDia('msgAsistenciaDia', 'Cambio guardado.', 'exito');
-    await cargarAsistenciaDia(asistenciaDiaCursoActivo);
+    await cargarAsistenciaDia(asistenciaDiaGradoActivo);
   } catch (err) {
     select.value = anterior;
     select.disabled = false;
@@ -1922,7 +1820,7 @@ async function guardarJustificacionAsistencia() {
       method: 'PUT',
       headers,
       body: JSON.stringify({
-        grupo_id: asistenciaDiaCursoActivo,
+        grado_id: asistenciaDiaGradoActivo,
         bloque_id: celda.claseId,
         estudiante_id: celda.estudianteId,
         fecha: celda.fecha,
@@ -1935,7 +1833,7 @@ async function guardarJustificacionAsistencia() {
 
     if (archivo) {
       const form = new FormData();
-      form.append('grupo_id', asistenciaDiaCursoActivo);
+      form.append('grado_id', asistenciaDiaGradoActivo);
       form.append('bloque_id', celda.claseId);
       form.append('estudiante_id', celda.estudianteId);
       form.append('fecha', celda.fecha);
@@ -1947,14 +1845,14 @@ async function guardarJustificacionAsistencia() {
       });
       const resultadoArchivo = await upload.json();
       if (!upload.ok || !resultadoArchivo.ok) {
-        await cargarAsistenciaDia(asistenciaDiaCursoActivo);
+        await cargarAsistenciaDia(asistenciaDiaGradoActivo);
         throw new Error(resultadoArchivo.mensaje || 'La justificación se guardó, pero el archivo no se pudo adjuntar.');
       }
     }
 
     cerrarModalJustificacionAsistencia();
     mostrarMensajeAsistenciaDia('msgAsistenciaDia', 'Justificación guardada.', 'exito');
-    await cargarAsistenciaDia(asistenciaDiaCursoActivo);
+    await cargarAsistenciaDia(asistenciaDiaGradoActivo);
   } catch (err) {
     mostrarMensajeAsistenciaDia('msgJustificacionAsistencia', err.message || 'Error al guardar la justificación.', 'error');
   } finally {
@@ -1983,63 +1881,64 @@ async function abrirArchivoAsistencia(url) {
   }
 }
 
-async function cargarMisCursos() {
-  const solicitud = ++solicitudMisCursos;
-  const cont = document.getElementById('listaCursos');
+async function cargarMisGrados() {
+  const solicitud = ++solicitudMisGrados;
+  const cont = document.getElementById('listaGrados');
   try {
-    const res  = await fetch(`${API}/api/academico/mis-cursos`, { headers, cache: 'no-store' });
+    const res  = await fetch(`${API}/api/academico/mis-grados`, { headers, cache: 'no-store' });
     const data = await res.json();
-    if (solicitud !== solicitudMisCursos) return false;
-    if (!res.ok || !data.ok) throw new Error(data.mensaje || 'No se pudieron cargar tus cursos.');
-    misCursosCache = data.ok ? data.cursos : [];
-    if (!misCursosCache.length) {
-      cont.innerHTML = '<div class="empty">Todavía no tienes cursos asignados. Pide a tu administrador que te asigne un curso para dirigir o materias para dictar.</div>';
+    if (solicitud !== solicitudMisGrados) return false;
+    if (!res.ok || !data.ok) throw new Error(data.mensaje || 'No se pudieron cargar tus grados.');
+    misGradosCache = data.ok ? data.grados : [];
+    if (!misGradosCache.length) {
+      cont.innerHTML = '<div class="empty">Todavía no tienes grados asignados. Pide a tu administrador que te asigne un grado para dirigir o materias para dictar.</div>';
       return true;
     }
-    cont.innerHTML = misCursosCache.map(c => {
+    cont.innerHTML = misGradosCache.map(c => {
       const rolTxt = c.es_director
-        ? 'Diriges este curso'
+        ? 'Diriges este grado'
         : `${c.total_mis_materias} materia${c.total_mis_materias === 1 ? '' : 's'} tuya${c.total_mis_materias === 1 ? '' : 's'} aquí`;
       return `
-      <div data-grupo-id="${c.grupo_id}" onclick="abrirCurso('${c.grupo_id}', ${c.es_director}, this)"
+      <div data-grado-id="${c.grado_id}" onclick="abrirGrado('${c.grado_id}', ${c.es_director}, this)"
            style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.10);border-radius:12px;padding:12px 14px;transition:background .15s"
            onmouseover="this.style.background='rgba(255,255,255,0.10)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
         <div style="min-width:0">
-          <div style="font-weight:700;font-size:0.95rem">${c.codigo}</div>
-          <div style="font-size:0.76rem;color:var(--text-2)">${c.total_estudiantes} estudiantes · ${c.total_materias} materias del curso · ${rolTxt}</div>
+          <div style="font-weight:700;font-size:0.95rem">Curso ${c.curso_numero} · Grado ${c.grado_numero} (${c.codigo})</div>
+          <div style="font-size:0.76rem;color:var(--text-2)">${c.total_estudiantes} estudiantes · ${c.total_materias} materias del grado · ${rolTxt}</div>
         </div>
         <span style="background:${c.es_director ? 'rgba(74,144,217,0.25)' : 'rgba(16,185,129,0.18)'};border:1px solid ${c.es_director ? 'rgba(74,144,217,0.6)' : 'rgba(16,185,129,0.5)'};color:var(--text-1);border-radius:999px;padding:4px 10px;font-size:0.7rem;font-weight:700;white-space:nowrap">${c.es_director ? 'Director' : 'Dictas'}</span>
       </div>`;
     }).join('');
     return true;
   } catch (err) {
-    if (solicitud === solicitudMisCursos) {
-      cont.innerHTML = '<div class="empty">No se pudieron cargar tus cursos.</div>';
+    if (solicitud === solicitudMisGrados) {
+      cont.innerHTML = '<div class="empty">No se pudieron cargar tus grados.</div>';
       console.error(err);
     }
     return false;
   }
 }
 
-async function cargarMiGrupoDirector() {
+async function cargarMiGradoDirector() {
   try {
-    const res  = await fetch(`${API}/api/academico/mi-grupo`, { headers });
-    if (res.status === 404) return; // no dirige ningún curso, se deja oculto
+    const res  = await fetch(`${API}/api/academico/mi-grado`, { headers });
+    if (res.status === 404) return; // no dirige ningún grado, se deja oculto
     const data = await res.json();
     if (!data.ok) return;
 
-    grupoDirigido = data.grupo;
-    document.getElementById('directorSub').textContent = `${grupoDirigido.grado_nombre} ${grupoDirigido.nombre}`;
-    document.getElementById('dirEstudiantes').textContent = grupoDirigido.total_estudiantes ?? 0;
-    document.getElementById('dirCapacidad').textContent   = grupoDirigido.capacidad_max ?? '—';
-    document.getElementById('dirGrado').textContent       = grupoDirigido.grado_nombre ?? '—';
+    gradoDirigido = data.grado;
+    document.getElementById('directorSub').textContent =
+      `Curso ${gradoDirigido.curso_numero} · Grado ${gradoDirigido.grado_numero} (${gradoDirigido.codigo})`;
+    document.getElementById('dirEstudiantes').textContent = gradoDirigido.total_estudiantes ?? 0;
+    document.getElementById('dirCapacidad').textContent   = gradoDirigido.capacidad_max ?? '—';
+    document.getElementById('dirCurso').textContent       = gradoDirigido.curso_numero ?? '—';
 
     renderCodigo();
-    await cargarResumenCurso();
-    cargarEstudiantesGrupo();
+    await cargarResumenGrado();
+    cargarEstudiantesGrado();
     cargarHorarioDirector();
   } catch (err) {
-    console.error('Error cargando el curso dirigido:', err);
+    console.error('Error cargando el grado dirigido:', err);
   }
 }
 
@@ -2047,13 +1946,13 @@ function renderCodigo() {
   const badge = document.getElementById('badgeCodigoEstado');
   const btnToggle = document.getElementById('btnToggleCodigo');
 
-  if (grupoDirigido.codigo_matricula) {
-    document.getElementById('codigoTxt').textContent = grupoDirigido.codigo_matricula;
+  if (gradoDirigido.codigo_matricula) {
+    document.getElementById('codigoTxt').textContent = gradoDirigido.codigo_matricula;
   } else {
     document.getElementById('codigoTxt').textContent = 'Sin generar';
   }
 
-  if (grupoDirigido.codigo_activo) {
+  if (gradoDirigido.codigo_activo) {
     badge.textContent = 'Código activo';
     badge.className = 'sala-badge badge-activa';
     btnToggle.textContent = 'Desactivar código';
@@ -2065,8 +1964,8 @@ function renderCodigo() {
 }
 
 document.getElementById('codigoBox').addEventListener('click', () => {
-  if (!grupoDirigido?.codigo_matricula) return;
-  navigator.clipboard.writeText(grupoDirigido.codigo_matricula).then(() => {
+  if (!gradoDirigido?.codigo_matricula) return;
+  navigator.clipboard.writeText(gradoDirigido.codigo_matricula).then(() => {
     const el = document.getElementById('codigoTxt');
     const original = el.textContent;
     el.textContent = '¡Copiado!';
@@ -2075,14 +1974,14 @@ document.getElementById('codigoBox').addEventListener('click', () => {
 });
 
 document.getElementById('btnGenerarCodigo').addEventListener('click', async () => {
-  if (!grupoDirigido) return;
-  if (grupoDirigido.codigo_matricula && !confirm('Esto invalida el código actual y los estudiantes que aún no se han matriculado no podrán usarlo. ¿Generar uno nuevo?')) return;
+  if (!gradoDirigido) return;
+  if (gradoDirigido.codigo_matricula && !confirm('Esto invalida el código actual y los estudiantes que aún no se han matriculado no podrán usarlo. ¿Generar uno nuevo?')) return;
   try {
-    const res  = await fetch(`${API}/api/academico/grupos/${grupoDirigido.id}/generar-codigo`, { method: 'POST', headers });
+    const res  = await fetch(`${API}/api/academico/grados/${gradoDirigido.id}/generar-codigo`, { method: 'POST', headers });
     const data = await res.json();
     if (!data.ok) { alert(data.mensaje || 'No se pudo generar el código.'); return; }
-    grupoDirigido.codigo_matricula = data.codigo;
-    grupoDirigido.codigo_activo = true;
+    gradoDirigido.codigo_matricula = data.codigo;
+    gradoDirigido.codigo_activo = true;
     renderCodigo();
   } catch (err) {
     alert('No se pudo generar el código. Intenta de nuevo.');
@@ -2091,15 +1990,15 @@ document.getElementById('btnGenerarCodigo').addEventListener('click', async () =
 });
 
 document.getElementById('btnToggleCodigo').addEventListener('click', async () => {
-  if (!grupoDirigido) return;
-  const nuevoEstado = !grupoDirigido.codigo_activo;
+  if (!gradoDirigido) return;
+  const nuevoEstado = !gradoDirigido.codigo_activo;
   try {
-    const res  = await fetch(`${API}/api/academico/grupos/${grupoDirigido.id}/codigo-estado`, {
+    const res  = await fetch(`${API}/api/academico/grados/${gradoDirigido.id}/codigo-estado`, {
       method: 'PUT', headers, body: JSON.stringify({ activo: nuevoEstado })
     });
     const data = await res.json();
     if (!data.ok) { alert(data.mensaje || 'No se pudo cambiar el estado del código.'); return; }
-    grupoDirigido.codigo_activo = nuevoEstado;
+    gradoDirigido.codigo_activo = nuevoEstado;
     renderCodigo();
   } catch (err) {
     alert('No se pudo cambiar el estado del código. Intenta de nuevo.');
@@ -2108,16 +2007,16 @@ document.getElementById('btnToggleCodigo').addEventListener('click', async () =>
 });
 
 /* ══════════════════════════════════
-   ESTUDIANTES DEL CURSO (director)
+   ESTUDIANTES DEL GRADO (director)
 ══════════════════════════════════ */
-let resumenCursoCache = {}; // estudiante_id -> { fallas_totales, promedio_general }
+let resumenGradoCache = {}; // estudiante_id -> { fallas_totales, promedio_general }
 
 async function descargarInformeDidactico() {
-  if (!grupoDirigido) return;
+  if (!gradoDirigido) return;
   const btn = document.getElementById('btnInformeDidactico');
   if (btn) { btn.disabled = true; btn.textContent = 'Generando...'; }
   try {
-    const res  = await fetch(`${API}/api/informe-didactico/curso/${grupoDirigido.id}/imprimir`, { headers });
+    const res  = await fetch(`${API}/api/informe-didactico/grado/${gradoDirigido.id}/imprimir`, { headers });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       alert(data.mensaje || 'No se pudo generar el informe didáctico.');
@@ -2142,28 +2041,28 @@ async function descargarInformeDidactico() {
   }
 }
 
-async function cargarResumenCurso() {
-  if (!grupoDirigido) return;
+async function cargarResumenGrado() {
+  if (!gradoDirigido) return;
   try {
-    const res  = await fetch(`${API}/api/resumen/curso/${grupoDirigido.id}`, { headers });
+    const res  = await fetch(`${API}/api/resumen/grado/${gradoDirigido.id}`, { headers });
     const data = await res.json();
-    resumenCursoCache = {};
+    resumenGradoCache = {};
     if (data.ok) {
-      for (const e of data.estudiantes) resumenCursoCache[e.estudiante_id] = e;
-      renderDetalleCurso(data);
+      for (const e of data.estudiantes) resumenGradoCache[e.estudiante_id] = e;
+      renderDetalleGrado(data);
     }
   } catch (err) {
-    console.error('Error cargando el resumen del curso:', err);
+    console.error('Error cargando el resumen del grado:', err);
   }
 }
 
-async function renderDetalleCurso(data) {
+async function renderDetalleGrado(data) {
   const tbN = document.getElementById('tbodyDetallePromedios');
-  document.getElementById('detalleCursoSub').textContent =
-    `Promedio de notas de ${grupoDirigido.grado_nombre || ''} ${grupoDirigido.nombre || ''} — ` +
+  document.getElementById('detalleGradosub').textContent =
+    `Promedio de notas de Curso ${gradoDirigido.curso_numero || ''} · Grado ${gradoDirigido.grado_numero || ''} (${gradoDirigido.codigo || ''}) — ` +
     `${data.periodo_nombre || 'Periodo actual'}${data.anio_lectivo ? ' ' + data.anio_lectivo : ''}`;
   if (!data.estudiantes || !data.estudiantes.length) {
-    tbN.innerHTML = '<tr><td colspan="3" class="empty">Todavía no hay estudiantes matriculados en este curso.</td></tr>';
+    tbN.innerHTML = '<tr><td colspan="3" class="empty">Todavía no hay estudiantes matriculados en este grado.</td></tr>';
     return;
   }
   tbN.innerHTML = data.estudiantes.map(e => `
@@ -2174,21 +2073,21 @@ async function renderDetalleCurso(data) {
     </tr>`).join('');
 }
 
-async function cargarEstudiantesGrupo() {
+async function cargarEstudiantesGrado() {
   const tbody = document.getElementById('tbodyEstudiantes');
-  if (!grupoDirigido) return;
+  if (!gradoDirigido) return;
   tbody.innerHTML = '<tr><td colspan="6" class="empty">Cargando...</td></tr>';
   try {
-    const res  = await fetch(`${API}/api/matriculas/grupo/${grupoDirigido.id}`, { headers });
+    const res  = await fetch(`${API}/api/matriculas/grado/${gradoDirigido.id}`, { headers });
     const data = await res.json();
     if (!data.ok || !data.estudiantes || !data.estudiantes.length) {
       tbody.innerHTML = '<tr><td colspan="6" class="empty">Todavía no se ha unido ningún estudiante con el código.</td></tr>';
       return;
     }
     tbody.innerHTML = data.estudiantes.map(e => {
-      const revalida = e.codigo_confirmado && grupoDirigido.codigo_matricula && e.codigo_confirmado !== grupoDirigido.codigo_matricula;
+      const revalida = e.codigo_confirmado && gradoDirigido.codigo_matricula && e.codigo_confirmado !== gradoDirigido.codigo_matricula;
       const nombreCompleto = `${e.nombres} ${e.apellidos}`;
-      const resumen = resumenCursoCache[e.estudiante_id] || {};
+      const resumen = resumenGradoCache[e.estudiante_id] || {};
       const promedio = resumen.promedio_general != null ? resumen.promedio_general : '—';
       const fallas   = resumen.fallas_totales ?? 0;
 return `
@@ -2205,7 +2104,7 @@ return `
         <td>
 <div class="acciones">
             <button class="btn btn-blue btn-xs" onclick="verReporteEstudiante('${e.estudiante_id}')">Reporte</button>
-            <button class="btn btn-red btn-xs" onclick="eliminarEstudianteGrupo('${e.matricula_id}', '${SIAarg(nombreCompleto)}')">Eliminar</button>
+            <button class="btn btn-red btn-xs" onclick="eliminarEstudianteGrado('${e.matricula_id}', '${SIAarg(nombreCompleto)}')">Eliminar</button>
           </div>
         </td>
       </tr>`;
@@ -2216,15 +2115,15 @@ return `
   }
 }
 
-async function eliminarEstudianteGrupo(matriculaId, nombreCompleto) {
-  if (!confirm(`¿Eliminar a ${nombreCompleto}? Se borrará su cuenta por completo y no podrá volver a registrarse con esos datos en este curso.`)) return;
+async function eliminarEstudianteGrado(matriculaId, nombreCompleto) {
+  if (!confirm(`¿Eliminar a ${nombreCompleto}? Se borrará su cuenta por completo y no podrá volver a registrarse con esos datos en este grado.`)) return;
   try {
     const res  = await fetch(`${API}/api/matriculas/${matriculaId}/eliminar-estudiante`, { method: 'DELETE', headers });
     const data = await res.json();
     if (!data.ok) { alert(data.mensaje || 'No se pudo eliminar al estudiante.'); return; }
-    await cargarResumenCurso();
-    cargarEstudiantesGrupo();
-    cargarMiGrupoDirector();
+    await cargarResumenGrado();
+    cargarEstudiantesGrado();
+    cargarMiGradoDirector();
   } catch (err) {
     alert('Error de conexión. Intenta de nuevo.');
     console.error(err);
@@ -2245,10 +2144,10 @@ async function abrirDetalleEstudiante(estudianteId, nombreCompleto) {
   const tbody = document.getElementById('tbodyDetalleEstudiante');
   tbody.innerHTML = '<tr><td colspan="4" class="empty">Cargando...</td></tr>';
   try {
-    const res  = await fetch(`${API}/api/resumen/curso/${grupoDirigido.id}/estudiante/${estudianteId}`, { headers });
+    const res  = await fetch(`${API}/api/resumen/grado/${gradoDirigido.id}/estudiante/${estudianteId}`, { headers });
     const data = await res.json();
     if (!data.ok || !data.materias.length) {
-      tbody.innerHTML = '<tr><td colspan="4" class="empty">Este curso todavía no tiene materias creadas.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="4" class="empty">Este grado todavía no tiene materias creadas.</td></tr>';
       return;
     }
     tbody.innerHTML = data.materias.map(m => `
@@ -2268,7 +2167,7 @@ function verReporteEstudiante(estudianteId) {
   window.location.href = `reporte-estudiante.html?estudiante=${encodeURIComponent(estudianteId)}`;
 }
 
-function volverAVistaCurso() {
+function volverAVistaGrado() {
   document.getElementById('cardDetalleEstudiante').style.display = 'none';
   document.getElementById('cardDirector').style.display = '';
   document.getElementById('cardEstudiantes').style.display = '';
@@ -2278,14 +2177,14 @@ function volverAVistaCurso() {
 /* ══════════════════════════════════
    BOLETÍN
 ══════════════════════════════════ */
-let estudianteBoletinActual = null; // { id, grupoId }
+let estudianteBoletinActual = null; // { id, gradoId }
 
-function abrirModalBoletin(estudianteId, nombreCompleto, grupoId) {
-  estudianteBoletinActual = { id: estudianteId, grupoId };
+function abrirModalBoletin(estudianteId, nombreCompleto, gradoId) {
+  estudianteBoletinActual = { id: estudianteId, gradoId };
   document.getElementById('boletinModalSub').textContent = nombreCompleto;
   document.getElementById('boletinObservaciones').value = '';
   document.getElementById('modalBoletin').style.display = 'flex';
-  cargarHistorialBoletines(estudianteId, grupoId);
+  cargarHistorialBoletines(estudianteId, gradoId);
 }
 
 function cerrarModalBoletin() {
@@ -2293,11 +2192,11 @@ function cerrarModalBoletin() {
   estudianteBoletinActual = null;
 }
 
-async function cargarHistorialBoletines(estudianteId, grupoId) {
+async function cargarHistorialBoletines(estudianteId, gradoId) {
   const cont = document.getElementById('boletinHistorial');
   cont.innerHTML = '<div class="empty" style="padding:1rem">Cargando historial...</div>';
   try {
-    const res  = await fetch(`${API}/api/boletines/estudiante/${estudianteId}?grupo_id=${grupoId}`, { headers });
+    const res  = await fetch(`${API}/api/boletines/estudiante/${estudianteId}?grado_id=${gradoId}`, { headers });
     const data = await res.json();
     if (!data.ok || !data.boletines.length) {
       cont.innerHTML = '<div class="empty" style="padding:1rem">Todavía no se ha generado ningún boletín para este estudiante.</div>';
@@ -2332,12 +2231,12 @@ document.getElementById('btnConfirmarBoletin').addEventListener('click', async (
   try {
     const res  = await fetch(`${API}/api/boletines/estudiante/${estudianteBoletinActual.id}/generar`, {
       method: 'POST', headers,
-      body: JSON.stringify({ grupo_id: estudianteBoletinActual.grupoId, observaciones: observaciones || null })
+      body: JSON.stringify({ grado_id: estudianteBoletinActual.gradoId, observaciones: observaciones || null })
     });
     const data = await res.json();
     if (!data.ok) { alert(data.mensaje || 'No se pudo generar el boletín.'); return; }
     window.open(`${API}${data.descarga_url}`, '_blank');
-    cargarHistorialBoletines(estudianteBoletinActual.id, estudianteBoletinActual.grupoId);
+    cargarHistorialBoletines(estudianteBoletinActual.id, estudianteBoletinActual.gradoId);
   } catch (err) {
     alert('Error de conexión. Intenta de nuevo.');
     console.error(err);
@@ -2356,12 +2255,12 @@ async function generarInformeAnual() {
   try {
     const res  = await fetch(`${API}/api/boletines/estudiante/${estudianteBoletinActual.id}/generar-anual`, {
       method: 'POST', headers,
-      body: JSON.stringify({ grupo_id: estudianteBoletinActual.grupoId, observaciones: observaciones || null })
+      body: JSON.stringify({ grado_id: estudianteBoletinActual.gradoId, observaciones: observaciones || null })
     });
     const data = await res.json();
     if (!data.ok) { alert(data.mensaje || 'No se pudo generar el informe anual.'); return; }
     window.open(`${API}${data.descarga_url}`, '_blank');
-    cargarHistorialBoletines(estudianteBoletinActual.id, estudianteBoletinActual.grupoId);
+    cargarHistorialBoletines(estudianteBoletinActual.id, estudianteBoletinActual.gradoId);
   } catch (err) {
     alert('Error de conexión. Intenta de nuevo.');
     console.error(err);
@@ -2390,23 +2289,23 @@ function botonVideollamadaMateria(m) {
   </button>`;
 }
 
-/* Botón "Pizarrón" por materia: cada pareja (curso, materia) tiene su
+/* Botón "Pizarrón" por materia: cada pareja (grado, materia) tiene su
    propio tablero. El parámetro `materia` es el docente_materia_id de esa
    materia; si no existe, no se ofrece un pizarrón ambiguo. */
 function botonPizarronMateria(m) {
-  if (!m || !m.grupo_id || !m.docente_materia_id) return '';
+  if (!m || !m.grado_id || !m.docente_materia_id) return '';
   const materia = m.docente_materia_id;
   return `<button type="button" class="btn btn-ghost btn-sm" title="Abrir el pizarrón de esta materia"
-    onclick="event.stopPropagation(); abrirPizarronMateria('${m.grupo_id}', '${materia}')">
+    onclick="event.stopPropagation(); abrirPizarronMateria('${m.grado_id}', '${materia}')">
     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
     Pizarrón
   </button>`;
 }
 
-function abrirPizarronMateria(grupoId, materiaId) {
-  if (!grupoId || !materiaId) return;
+function abrirPizarronMateria(gradoId, materiaId) {
+  if (!gradoId || !materiaId) return;
   window.open(
-    `pizarron.html?grupo=${encodeURIComponent(grupoId)}&materia=${encodeURIComponent(materiaId)}`,
+    `pizarron.html?grado=${encodeURIComponent(gradoId)}&materia=${encodeURIComponent(materiaId)}`,
     '_blank'
   );
 }
@@ -2433,16 +2332,16 @@ async function cargarMisMaterias() {
       return true;
     }
     const materiasUnicas = [...new Map(
-      data.materias.map(m => [`${m.grupo_id}|${m.materia_id}`, m])
+      data.materias.map(m => [`${m.grado_id}|${m.materia_id}`, m])
     ).values()];
     MIS_MATERIAS = materiasUnicas;
     lista.innerHTML = materiasUnicas.map(m => {
-      const nombreCompleto = `${m.materia} — ${m.grado} ${m.grupo}`;
+      const nombreCompleto = `${m.materia} — Curso ${m.curso} · Grado ${m.grado}`;
       return `
-      <div class="materia-item" style="cursor:pointer" onclick="abrirVistaMateria('${m.materia_id}', '${SIAarg(nombreCompleto)}', '${m.grupo_id}')">
+      <div class="materia-item" style="cursor:pointer" onclick="abrirVistaMateria('${m.materia_id}', '${SIAarg(nombreCompleto)}', '${m.grado_id}')">
         <div>
           <div class="materia-nombre">${m.materia}</div>
-          <div class="materia-meta">${m.grado} ${m.grupo}</div>
+          <div class="materia-meta">Curso ${m.curso} · Grado ${m.grado} (${m.curso}${m.grado})</div>
         </div>
         ${botonPizarronMateria(m)}
         ${botonVideollamadaMateria(m)}
@@ -2460,24 +2359,24 @@ async function cargarMisMaterias() {
 }
 
 /* Detalle de una materia (fallas/promedio de sus estudiantes) */
-async function abrirVistaMateria(materiaId, nombreCompleto, grupoId) {
-  materiaOrigenCurso = document.getElementById('cardMateriasDictadasDirector').style.display === ''
+async function abrirVistaMateria(materiaId, nombreCompleto, gradoId) {
+  materiaOrigenGrado = document.getElementById('cardMateriasDictadasDirector').style.display === ''
     ? 'director'
-    : document.getElementById('cardCursoDictado').style.display === ''
+    : document.getElementById('cardGradoDictado').style.display === ''
       ? 'dictado'
       : null;
   materiaActualId = materiaId;
-  materiaActualGrupoId = grupoId || null;
+  materiaActualGradoId = gradoId || null;
 
-  const inlineDirector = materiaOrigenCurso === 'director';
+  const inlineDirector = materiaOrigenGrado === 'director';
   document.getElementById('cardMisMaterias').style.display = 'none';
   if (inlineDirector) {
     // Un solo contenedor inline: se reemplaza al cambiar de materia (sin ocultar la lista).
-    document.getElementById('cardCursoDictado').style.display = '';
+    document.getElementById('cardGradoDictado').style.display = '';
     document.getElementById('cardMateriasDictadasDirector').style.display = '';
     document.getElementById('cardDetalleMateria').style.display = 'none';
   } else {
-    document.getElementById('cardCursoDictado').style.display = 'none';
+    document.getElementById('cardGradoDictado').style.display = 'none';
     document.getElementById('cardMateriasDictadasDirector').style.display = 'none';
     document.getElementById('cardDetalleMateria').style.display = '';
   }
@@ -2493,13 +2392,13 @@ async function abrirVistaMateria(materiaId, nombreCompleto, grupoId) {
 
   tbody.innerHTML = '<tr><td colspan="3" class="empty">Cargando...</td></tr>';
   try {
-    // Siempre recargar del servidor (sin caché), usando grupo + materia.
+    // Siempre recargar del servidor (sin caché), usando grado + materia.
     const url = new URL(`${API}/api/resumen/materia/${materiaId}`);
-    if (materiaActualGrupoId) url.searchParams.set('grupo_id', materiaActualGrupoId);
+    if (materiaActualGradoId) url.searchParams.set('grado_id', materiaActualGradoId);
     const res  = await fetch(url, { headers, cache: 'no-store' });
     const data = await res.json();
     if (!res.ok || !data.ok || !Array.isArray(data.estudiantes) || !data.estudiantes.length) {
-      tbody.innerHTML = '<tr><td colspan="3" class="empty">Todavía no hay estudiantes matriculados en el curso de esta materia.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="3" class="empty">Todavía no hay estudiantes matriculados en el grado de esta materia.</td></tr>';
       return;
     }
     tbody.innerHTML = data.estudiantes.map(e => `
@@ -2520,8 +2419,8 @@ async function abrirVistaMateria(materiaId, nombreCompleto, grupoId) {
 
 function cerrarDetalleMateriaInlineDirector() {
   materiaActualId = null;
-  materiaActualGrupoId = null;
-  materiaOrigenCurso = null;
+  materiaActualGradoId = null;
+  materiaOrigenGrado = null;
   const panel = document.getElementById('detalleMateriaInlineDirector');
   if (panel) panel.style.display = 'none';
   renderMateriasDictadasDirector();
@@ -2530,13 +2429,13 @@ function cerrarDetalleMateriaInlineDirector() {
 function volverAVistaMaterias() {
   document.getElementById('cardDetalleMateria').style.display = 'none';
   document.getElementById('cardMisMaterias').style.display = 'none';
-  if (materiaOrigenCurso === 'dictado') {
-    const cc = document.getElementById('cardCursoDictado');
+  if (materiaOrigenGrado === 'dictado') {
+    const cc = document.getElementById('cardGradoDictado');
     cc.style.display = '';
     cc.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
-  if (materiaOrigenCurso === 'director') {
+  if (materiaOrigenGrado === 'director') {
     const cd = document.getElementById('cardMateriasDictadasDirector');
     cd.style.display = '';
     cd.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2546,24 +2445,24 @@ function volverAVistaMaterias() {
 }
 
 /* ══════════════════════════════════
-   DETALLE DE UN CURSO DONDE DICTAS (no es el curso que diriges)
+   DETALLE DE UN GRADO DONDE DICTAS (no es el grado que diriges)
 ══════════════════════════════════ */
-async function renderCursoDictado(grupoId) {
-  const curso = misCursosCache.find(c => c.grupo_id === grupoId) || {};
-  const codigo = curso.codigo || 'Curso';
-  document.getElementById('cursoDictadoTitulo').textContent = codigo;
-  document.getElementById('cursoDictadoSub').textContent =
-    `${curso.total_estudiantes ?? 0} estudiantes · ${curso.total_materias ?? 0} materias del curso`;
-  document.getElementById('cursoDictadoEstudiantes').textContent = curso.total_estudiantes ?? 0;
-  document.getElementById('cursoDictadoMaterias').textContent = curso.total_mis_materias ?? 0;
+async function renderGradoDictado(gradoId) {
+  const grado = misGradosCache.find(c => c.grado_id === gradoId) || {};
+  const codigo = grado.codigo || 'Grado';
+  document.getElementById('gradoDictadoTitulo').textContent = codigo;
+  document.getElementById('gradoDictadoSub').textContent =
+    `${grado.total_estudiantes ?? 0} estudiantes · ${grado.total_materias ?? 0} materias del grado`;
+  document.getElementById('gradoDictadoEstudiantes').textContent = grado.total_estudiantes ?? 0;
+  document.getElementById('gradoDictadoMaterias').textContent = grado.total_mis_materias ?? 0;
 
-  const misMats = MIS_MATERIAS.filter(m => m.grupo_id === grupoId);
-  const cont = document.getElementById('listaMateriasCurso');
+  const misMats = MIS_MATERIAS.filter(m => m.grado_id === gradoId);
+  const cont = document.getElementById('listaMateriasGrado');
   cont.innerHTML = misMats.length
     ? misMats.map(m => {
         const nc = `${m.materia} — ${codigo}`;
         return `
-        <div onclick="abrirVistaMateria('${m.materia_id}', '${SIAarg(nc)}', '${m.grupo_id}')"
+        <div onclick="abrirVistaMateria('${m.materia_id}', '${SIAarg(nc)}', '${m.grado_id}')"
              style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.10);border-radius:10px;padding:10px 14px;margin-bottom:6px;transition:background .15s"
              onmouseover="this.style.background='rgba(255,255,255,0.10)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
           <div>
@@ -2577,29 +2476,29 @@ async function renderCursoDictado(grupoId) {
           </div>
         </div>`;
       }).join('')
-    : '<div class="empty">No dictas materias en este curso.</div>';
+    : '<div class="empty">No dictas materias en este grado.</div>';
 
-  await cargarHorarioCursoDictado(grupoId);
+  await cargarHorarioGradoDictado(gradoId);
 }
 
 function renderMateriasDictadasDirector() {
-  const grupoId = grupoDirigido?.id;
-  const codigo = misCursosCache.find(c => c.grupo_id === grupoId)?.codigo || 'Curso';
-  const materias = MIS_MATERIAS.filter(m => m.grupo_id === grupoId);
+  const gradoId = gradoDirigido?.id;
+  const codigo = misGradosCache.find(c => c.grado_id === gradoId)?.codigo || 'Grado';
+  const materias = MIS_MATERIAS.filter(m => m.grado_id === gradoId);
   const cont = document.getElementById('listaMateriasDictadasDirector');
   const detalle = document.getElementById('detalleMateriaInlineDirector');
   if (!materias.length) {
-    cont.innerHTML = '<div class="empty">No dictas materias en este curso.</div>';
+    cont.innerHTML = '<div class="empty">No dictas materias en este grado.</div>';
     if (detalle) detalle.style.display = 'none';
     return;
   }
   cont.innerHTML = materias.map(m => {
     const nombre = `${m.materia} — ${codigo}`;
-    const seleccionada = String(materiaActualId) === String(m.materia_id) && String(materiaActualGrupoId || '') === String(m.grupo_id || '');
+    const seleccionada = String(materiaActualId) === String(m.materia_id) && String(materiaActualGradoId || '') === String(m.grado_id || '');
     const bg = seleccionada ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.05)';
     const bd = seleccionada ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.10)';
     return `
-      <div data-materia-id="${m.materia_id}" onclick="abrirVistaMateria('${m.materia_id}', '${SIAarg(nombre)}', '${m.grupo_id}')"
+      <div data-materia-id="${m.materia_id}" onclick="abrirVistaMateria('${m.materia_id}', '${SIAarg(nombre)}', '${m.grado_id}')"
            style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;background:${bg};border:1px solid ${bd};border-radius:10px;padding:10px 14px;margin-bottom:6px;transition:background .15s"
            onmouseover="this.style.background='rgba(255,255,255,0.12)'" onmouseout="this.style.background='${bg}'">
         <div>
@@ -2616,11 +2515,11 @@ function renderMateriasDictadasDirector() {
 }
 // Horario de solo lectura: usa el MISMO endpoint que el administrador,
 // así que refleja exactamente lo que carga (y edita) el admin.
-async function cargarHorarioCursoDictado(grupoId) {
-  const wrap = document.getElementById('horarioCursoDictadoWrap');
+async function cargarHorarioGradoDictado(gradoId) {
+  const wrap = document.getElementById('horarioGradoDictadoWrap');
   wrap.style.display = 'none';
   try {
-    const res  = await fetch(`${API}/api/academico/horario?grupo_id=${grupoId}`, { headers });
+    const res  = await fetch(`${API}/api/academico/horario?grado_id=${gradoId}`, { headers });
     const data = await res.json();
     if (!data.ok || !data.franjas || !data.franjas.length) { wrap.innerHTML = ''; return; }
     const franjas = data.franjas.slice();
@@ -2650,24 +2549,24 @@ async function cargarHorarioCursoDictado(grupoId) {
         </div>`;
     }).join('');
     wrap.innerHTML = `
-      <div style="font-size:0.7rem;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-3);margin-bottom:0.4rem">Horario del curso · ${data.grupo ? data.grupo.grado_nombre : ''}${data.grupo ? data.grupo.nombre : ''}</div>
+      <div style="font-size:0.7rem;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-3);margin-bottom:0.4rem">Horario del grado · ${data.grado ? data.grado.codigo : ''}</div>
       ${filas}`;
     wrap.style.display = '';
   } catch (err) {
-    console.error('horarioCursoDictado:', err);
+    console.error('horarioGradoDictado:', err);
     wrap.innerHTML = '';
   }
 }
 
 /* ══════════════════════════════════
-   GESTIONAR MATERIAS DEL CURSO DIRIGIDO
+   GESTIONAR MATERIAS DEL GRADO DIRIGIDO
 ══════════════════════════════════ */
 async function cargarMateriasDirector() {
-  if (!grupoDirigido) return;
+  if (!gradoDirigido) return;
   const tbody = document.getElementById('tbodyMateriasDirector');
   tbody.innerHTML = '<tr><td colspan="4" class="empty">Cargando…</td></tr>';
   try {
-    const res = await fetch(`${API}/api/academico/materias?grupo_id=${grupoDirigido.id}`, { headers });
+    const res = await fetch(`${API}/api/academico/materias?grado_id=${gradoDirigido.id}`, { headers });
     const data = await res.json();
     const materias = data.ok ? data.materias : [];
     tbody.innerHTML = materias.length
@@ -2680,7 +2579,7 @@ async function cargarMateriasDirector() {
             <button class="btn btn-ghost btn-sm" onclick="quitarMateriaDirector('${SIAarg(m.id)}', '${SIAarg(m.nombre)}')">Desactivar</button>
           </td>
         </tr>`).join('')
-      : '<tr><td colspan="4" class="empty">Este curso todavía no tiene materias. Crea la primera con "+ Nueva materia".</td></tr>';
+      : '<tr><td colspan="4" class="empty">Este grado todavía no tiene materias. Crea la primera con "+ Nueva materia".</td></tr>';
   } catch (err) {
     tbody.innerHTML = '<tr><td colspan="4" class="empty">Error al cargar las materias.</td></tr>';
     console.error(err);
@@ -2741,7 +2640,7 @@ async function guardarMateriaDirector() {
 ══════════════════════════════════ */
 let tareasMateriaId = null;
 let tareasMateriaNombre = '';
-let tareasGrupoId = null;
+let tareasGradoId = null;
 
 function mostrarMsgTareas(texto, tipo) {
   const el = document.getElementById('msgTareas');
@@ -2766,10 +2665,10 @@ function ocultarMsgEntregas() {
   el.textContent = '';
 }
 
-function abrirModalTareas(materiaId, nombre, grupoId) {
+function abrirModalTareas(materiaId, nombre, gradoId) {
   tareasMateriaId = materiaId;
   tareasMateriaNombre = nombre;
-  tareasGrupoId = grupoId || null;
+  tareasGradoId = gradoId || null;
   document.getElementById('tareasModalSub').textContent = nombre;
   document.getElementById('tareaNuevoTitulo').value = '';
   document.getElementById('tareaNuevaFecha').value = '';
@@ -2787,7 +2686,7 @@ async function cargarTareas() {
   cont.innerHTML = '<div class="empty">Cargando...</div>';
   try {
     const url = new URL(`${API}/api/tareas/materia/${tareasMateriaId}`);
-    if (tareasGrupoId) url.searchParams.set('grupo_id', tareasGrupoId);
+    if (tareasGradoId) url.searchParams.set('grado_id', tareasGradoId);
     const res  = await fetch(url, { headers });
     const data = await res.json();
     if (!data.ok) {
@@ -2842,7 +2741,7 @@ async function agregarTarea() {
       method: 'POST', headers,
       body: JSON.stringify({
         materia_id: tareasMateriaId,
-        grupo_id: tareasGrupoId,
+        grado_id: tareasGradoId,
         titulo,
         fecha_entrega: fecha,
         valor_max: valor ? Number(valor) : undefined,
@@ -2902,7 +2801,7 @@ async function eliminarTarea(id, titulo) {
 }
 
 async function publicarTarea(id, titulo) {
-  if (!confirm(`¿Publicar la tarea "${titulo}"? Se notificará a los estudiantes del curso.`)) return;
+  if (!confirm(`¿Publicar la tarea "${titulo}"? Se notificará a los estudiantes del grado.`)) return;
   try {
     const res  = await fetch(`${API}/api/tareas/${id}/publicar`, { method: 'PUT', headers });
     const data = await res.json();
@@ -3011,13 +2910,13 @@ function escaparHtml(valor) {
 function iconoArchivo(mime, extension) {
   const ext = String(extension || '').toLowerCase();
   const tipo = String(mime || '').toLowerCase();
-  if (tipo.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) return '🖼️';
-  if (tipo === 'application/pdf' || ext === 'pdf') return '📄';
-  if (['xlsx', 'xls', 'csv'].includes(ext)) return '📊';
-  if (['pptx', 'ppt'].includes(ext)) return '📽️';
-  if (['doc', 'docx'].includes(ext)) return '📝';
-  if (ext === 'zip') return '🗜️';
-  return '📎';
+  if (tipo.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) return 'IMG';
+  if (tipo === 'application/pdf' || ext === 'pdf') return 'PDF';
+  if (['xlsx', 'xls', 'csv'].includes(ext)) return 'XLS';
+  if (['pptx', 'ppt'].includes(ext)) return 'PPT';
+  if (['doc', 'docx'].includes(ext)) return 'DOC';
+  if (ext === 'zip') return 'ZIP';
+  return 'ARCH';
 }
 
 function formatearTamanio(bytes) {
@@ -3114,14 +3013,14 @@ async function guardarEntrega(estudianteId) {
 let planMateriaId = null;
 let planMateriaNombre = '';
 let planPeriodoId = null; // se resuelve automáticamente en el backend al periodo activo
-let planGrupoId = null;
+let planGradoId = null;
 let planSumaActual = 0;
 let actividadPlanItemId = null;
 let actividadPlanModo = 'crear';
 let planItemsActuales = [];
 let volverEntregasAPlan = false;
 
-/* Selección de materia desde la card "Trabajos" (director de curso).
+/* Selección de materia desde la card "Trabajos" (director de grado).
    `accion` puede ser 'evaluacion' (ver plan/hoja) o 'tareas' (asignar). */
 let selectorAccion = 'evaluacion';
 
@@ -3137,14 +3036,14 @@ async function abrirSelectorMateria(accion) {
   const titulo = document.getElementById('selectorMateriaTitulo');
   const sub    = document.getElementById('selectorMateriaSub');
   titulo.textContent = 'Plan de estudio';
-  sub.textContent = 'Elige una materia de tu curso para abrir su plan de estudio.';
+  sub.textContent = 'Elige una materia de tu grado para abrir su plan de estudio.';
 
   const lista = document.getElementById('listaMateriasSelector');
   lista.innerHTML = '<div class="empty">Cargando...</div>';
   mostrarMsgSelectorMateria('', '');
   document.getElementById('modalSelectorMateria').style.display = 'flex';
   try {
-    const res  = await fetch(`${API}/api/plan-evaluacion/materias-curso/${grupoDirigido.id}`, { headers });
+    const res  = await fetch(`${API}/api/plan-evaluacion/materias-grado/${gradoDirigido.id}`, { headers });
     const data = await res.json();
     if (!data.ok) {
       mostrarMsgSelectorMateria(data.mensaje || 'No se pudieron cargar las materias.', 'error');
@@ -3152,7 +3051,7 @@ async function abrirSelectorMateria(accion) {
       return;
     }
     if (!data.materias.length) {
-      lista.innerHTML = '<div class="empty">Tu curso todavía no tiene materias activas.</div>';
+      lista.innerHTML = '<div class="empty">Tu grado todavía no tiene materias activas.</div>';
       return;
     }
     lista.innerHTML = data.materias.map(m => {
@@ -3176,10 +3075,10 @@ function cerrarSelectorMateria() {
 
 function elegirMateriaSelector(materiaId, nombre) {
   materiaActualId = materiaId;
-  materiaActualGrupoId = grupoDirigido?.id || null;
+  materiaActualGradoId = gradoDirigido?.id || null;
   document.getElementById('detalleMateriaNombre').textContent = nombre;
   cerrarSelectorMateria();
-  if (selectorAccion === 'tareas') abrirModalTareas(materiaId, nombre, materiaActualGrupoId);
+  if (selectorAccion === 'tareas') abrirModalTareas(materiaId, nombre, materiaActualGradoId);
   else abrirModalPlan();
 }
 
@@ -3197,7 +3096,7 @@ function ocultarMsgPlan() {
 
 function abrirModalPlan() {
   planMateriaId = materiaActualId;
-  planGrupoId = materiaActualGrupoId;
+  planGradoId = materiaActualGradoId;
   planMateriaNombre = document.getElementById('detalleMateriaNombre').textContent;
   document.getElementById('planModalSub').textContent = `${planMateriaNombre} · Periodo activo`;
   ocultarMsgPlan();
@@ -3313,7 +3212,7 @@ async function guardarActividadPlan() {
       }
     } else {
       form.append('materia_id', planMateriaId);
-      if (planGrupoId) form.append('grupo_id', planGrupoId);
+      if (planGradoId) form.append('grado_id', planGradoId);
       if (planPeriodoId) form.append('periodo_id', planPeriodoId);
       form.append('plan_item_id', actividadPlanItemId);
       form.append('titulo', nombre);
@@ -3328,7 +3227,7 @@ async function guardarActividadPlan() {
     const url = editando
       ? new URL(`${API}/api/plan-evaluacion/${encodeURIComponent(actividadPlanItemId)}`)
       : new URL(`${API}/api/tareas`);
-    if (editando && planGrupoId) url.searchParams.set('grupo_id', planGrupoId);
+    if (editando && planGradoId) url.searchParams.set('grado_id', planGradoId);
     const res = await fetch(url, {
       method: editando ? 'PUT' : 'POST',
       headers: { Authorization: `Bearer ${token}` },
@@ -3408,7 +3307,7 @@ function descargarArchivoActividad(tareaId) {
   return abrirArchivoActividad(tareaId, true);
 }
 async function publicarTareaPlan(tareaId, titulo) {
-  if (!confirm(`¿Publicar la actividad "${titulo}"? Se notificará a los estudiantes del curso.`)) return;
+  if (!confirm(`¿Publicar la actividad "${titulo}"? Se notificará a los estudiantes del grado.`)) return;
   try {
     const res = await fetch(`${API}/api/tareas/${encodeURIComponent(tareaId)}/publicar`, { method: 'PUT', headers });
     const data = await res.json();
@@ -3425,7 +3324,7 @@ async function cargarPlan() {
   cont.innerHTML = '<div class="empty">Cargando...</div>';
   try {
     const url = new URL(`${API}/api/plan-evaluacion/materia/${planMateriaId}`);
-    if (planGrupoId) url.searchParams.set('grupo_id', planGrupoId);
+    if (planGradoId) url.searchParams.set('grado_id', planGradoId);
     const res  = await fetch(url, { headers });
     const data = await res.json();
     if (!data.ok) {
@@ -3440,7 +3339,7 @@ async function cargarPlan() {
     const disponible = Math.max(0, 100 - planSumaActual);
     const pct = Math.min(100, Math.max(0, planSumaActual));
     document.getElementById('planBarraProgreso').style.width = `${pct}%`;
-    const alcance = data.plan_scope === 'curso' ? ' · curso completo' : '';
+    const alcance = data.plan_scope === 'grado' ? ' · grado completo' : '';
     document.getElementById('planSumaTxt').textContent = `Usado ${planSumaActual}% / 100%${alcance}`;
     document.getElementById('planPendienteTxt').textContent = `Disponible: ${disponible}%`;
     document.getElementById('planNuevoPeso').max = String(disponible);
@@ -3503,7 +3402,7 @@ async function agregarItemPlan() {
   try {
     const res  = await fetch(`${API}/api/plan-evaluacion`, {
       method: 'POST', headers,
-      body: JSON.stringify({ materia_id: planMateriaId, grupo_id: planGrupoId, nombre, peso_pct: peso }),
+      body: JSON.stringify({ materia_id: planMateriaId, grado_id: planGradoId, nombre, peso_pct: peso }),
     });
     const data = await res.json();
     if (!data.ok) return mostrarMsgPlan(data.mensaje, 'error');
@@ -3521,7 +3420,7 @@ async function eliminarItemPlan(id, nombre, conteoNotas) {
   if (!confirm(aviso)) return;
   try {
     const url = new URL(`${API}/api/plan-evaluacion/${id}`);
-    if (planGrupoId) url.searchParams.set('grupo_id', planGrupoId);
+    if (planGradoId) url.searchParams.set('grado_id', planGradoId);
     const res  = await fetch(url, { method: 'DELETE', headers });
     const data = await res.json();
     if (!data.ok) return mostrarMsgPlan(data.mensaje, 'error');
@@ -3570,7 +3469,7 @@ async function cargarHoja() {
   tbody.innerHTML = '<tr><td class="empty">Cargando...</td></tr>';
   try {
     const url = new URL(`${API}/api/plan-evaluacion/materia/${planMateriaId}/hoja`);
-    if (planGrupoId) url.searchParams.set('grupo_id', planGrupoId);
+    if (planGradoId) url.searchParams.set('grado_id', planGradoId);
     const res  = await fetch(url, { headers });
     const data = await res.json();
     if (!data.ok) {
@@ -3587,7 +3486,7 @@ async function cargarHoja() {
     }
     if (!data.filas.length) {
       thead.innerHTML = '<tr><th>Estudiante</th></tr>';
-      tbody.innerHTML = '<tr><td class="empty">Todavía no hay estudiantes matriculados en el curso de esta materia.</td></tr>';
+      tbody.innerHTML = '<tr><td class="empty">Todavía no hay estudiantes matriculados en el grado de esta materia.</td></tr>';
       return;
     }
 
@@ -3631,7 +3530,7 @@ async function guardarCeldaHoja(input) {
   try {
     const res  = await fetch(`${API}/api/plan-evaluacion/celda`, {
       method: 'PUT', headers,
-      body: JSON.stringify({ plan_item_id, estudiante_id, valor, grupo_id: planGrupoId }),
+      body: JSON.stringify({ plan_item_id, estudiante_id, valor, grado_id: planGradoId }),
     });
     const data = await res.json();
     if (!data.ok) {
@@ -3650,7 +3549,7 @@ async function guardarCeldaHoja(input) {
 }
 
 /* ══════════════════════════════════
-   HORARIO DE MI CURSO (director)
+   HORARIO DE MI GRADO (director)
    Asigna una materia por hora usando la plantilla de horas de la
    institución que definió el administrador (no se inventan horas).
 ══════════════════════════════════ */
@@ -3677,13 +3576,13 @@ function ocultarMsgHorarioDirector() {
 }
 
 async function cargarHorarioDirector() {
-  if (!grupoDirigido) return;
+  if (!gradoDirigido) return;
   const wrap = document.getElementById('horarioDirectorWrap');
   ocultarMsgHorarioDirector();
   try {
     const [resF, resM, resH] = await Promise.all([
-      fetch(`${API}/api/academico/horario?grupo_id=${grupoDirigido.id}`, { headers }),
-      fetch(`${API}/api/academico/horario/materias?grupo_id=${grupoDirigido.id}`, { headers }),
+      fetch(`${API}/api/academico/horario?grado_id=${gradoDirigido.id}`, { headers }),
+      fetch(`${API}/api/academico/horario/materias?grado_id=${gradoDirigido.id}`, { headers }),
       fetch(`${API}/api/academico/horario/horas`, { headers }),
     ]);
     const dataF = await resF.json();
@@ -3754,7 +3653,7 @@ function renderHorarioDirector() {
     : DIAS_DIRECTOR;
 
   let html = `<div style="font-size:0.78rem;color:var(--text-3);margin-bottom:0.6rem">
-    <b style="color:var(--text-1);text-transform:none">${grupoDirigido.grado_nombre || ''} ${grupoDirigido.nombre || ''}</b> ·
+    <b style="color:var(--text-1);text-transform:none">${gradoDirigido.codigo || ''}</b> ·
     Plantilla ${_hhmmDir(ini)} a ${_hhmmDir(fin)}</div>`;
 
   html += `<div class="dia-nav" style="margin-bottom:0.6rem">
@@ -3783,13 +3682,13 @@ function renderHorarioDirector() {
       .sort((a, b) => a.ini - b.ini || a.fin - b.fin);
 
     // Agrupación por solapamiento en minutos, con carriles lado a lado.
-    const grupos = [];
+    const grados = [];
     for (const x of diaFranjas) {
-      const g = grupos.find(gr => x.ini < gr.fin);
+      const g = grados.find(gr => x.ini < gr.fin);
       if (g) { g.miembros.push(x); g.fin = Math.max(g.fin, x.fin); }
-      else grupos.push({ ini: x.ini, fin: x.fin, miembros: [x] });
+      else grados.push({ ini: x.ini, fin: x.fin, miembros: [x] });
     }
-    for (const gr of grupos) {
+    for (const gr of grados) {
       const laneFin = [];
       gr.miembros.forEach(x => {
         let lane = laneFin.findIndex(l => l <= x.ini);
@@ -3800,7 +3699,7 @@ function renderHorarioDirector() {
       gr.lanes = Math.max(1, laneFin.length);
     }
 
-    for (const gr of grupos) {
+    for (const gr of grados) {
       gr.miembros.forEach(x => {
         const f = x.f;
         const fIni = String(f.hora_inicio).slice(0, 5);
@@ -3846,16 +3745,16 @@ function clicColumnaHorarioDirector(ev, dia) {
 }
 
 async function abrirModalFranjaDirector(editId, preDia, preHora) {
-  if (!grupoDirigido) return;
+  if (!gradoDirigido) return;
   ocultarMsgFranjaDirector();
   // Refrescar SIEMPRE (Ronda F, punto F3): igual que en la vista de admin,
   // para que un profesor recién asignado aparezca sin recargar la página.
   try {
-    const res  = await fetch(`${API}/api/academico/horario/materias?grupo_id=${grupoDirigido.id}`, { headers });
+    const res  = await fetch(`${API}/api/academico/horario/materias?grado_id=${gradoDirigido.id}`, { headers });
     const data = await res.json();
     if (data.ok) horarioDirMaterias = data.materias || [];
   } catch (err) { console.error(err); }
-  if (!horarioDirMaterias.length) { alert('Este curso no tiene materias. Primero se deben crear materias para el curso.'); return; }
+  if (!horarioDirMaterias.length) { alert('Este grado no tiene materias. Primero se deben crear materias para el grado.'); return; }
   if (!horasPlantillaDir.length) { alert('El administrador aún no define las horas de trabajo de la institución.'); return; }
 
 horarioDirEditId = editId || null;
@@ -3898,7 +3797,7 @@ function llenarDocentesFranjaDirector() {
   const docentes = (materia && materia.docentes) || [];
   selD.innerHTML = docentes.length
     ? docentes.map(d => `<option value="${d.docente_id}">${d.docente_nombre}</option>`).join('')
-    : '<option value="">Sin profesor en este curso (asígnalo en Materias)</option>';
+    : '<option value="">Sin profesor en este grado (asígnalo en Materias)</option>';
 }
 
 function refrescarBloquesDirector(selInicio) {
@@ -3932,17 +3831,17 @@ function ocultarMsgFranjaDirector() {
 }
 
 async function guardarFranjaDirector() {
-  if (!grupoDirigido) return;
+  if (!gradoDirigido) return;
   ocultarMsgFranjaDirector();
   const dia = Number(document.getElementById('franjaDirecDia').value);
   const horaIni = document.getElementById('franjaDirecHora').value;
   const horaFin = document.getElementById('franjaDirecHoraFin').value;
-  // Ronda F (F3): no ofrecer guardar sin profesor del curso.
+  // Ronda F (F3): no ofrecer guardar sin profesor del grado.
   const selD = document.getElementById('franjaDirecDocente');
-  if (selD && !selD.value) { mostrarMsgFranjaDirector('Esta materia no tiene profesor en este curso. Pídele al administrador que lo asigne en la pestaña Materias.', 'error'); return; }
+  if (selD && !selD.value) { mostrarMsgFranjaDirector('Esta materia no tiene profesor en este grado. Pídele al administrador que lo asigne en la pestaña Materias.', 'error'); return; }
   if (!horaIni || !horaFin) { mostrarMsgFranjaDirector('Este día no tiene horas definidas en la plantilla.', 'error'); return; }
 const body = {
-    grupo_id: grupoDirigido.id,
+    grado_id: gradoDirigido.id,
     materia_id: document.getElementById('franjaDirecMateria').value,
     docente_id: document.getElementById('franjaDirecDocente').value || null,
     dia_semana: dia,
@@ -3983,62 +3882,62 @@ async function eliminarFranjaDirector(id) {
 }
 
 /* ══════════════════════════════════
-   VIDEOLAMADA DEL CURSO (solo director)
+   VIDEOLAMADA DEL GRADO (solo director)
 ══════════════════════════════════ */
 /* La sala siempre pertenece a una materia (docente_materia_id). Si el
-   director dicta una sola materia en su curso, se abre directo; si dicta
+   director dicta una sola materia en su grado, se abre directo; si dicta
    varias, se le pide elegir cuál. */
-function abrirVideollamadaCursoDirector() {
-  const grupoId = grupoDirigido?.id;
-  const materias = (MIS_MATERIAS || []).filter(m => m.grupo_id === grupoId && m.docente_materia_id);
+function abrirVideollamadaGradoDirector() {
+  const gradoId = gradoDirigido?.id;
+  const materias = (MIS_MATERIAS || []).filter(m => m.grado_id === gradoId && m.docente_materia_id);
   if (!materias.length) {
-    alert('No dictas materias en este curso, así que no puedes iniciar una videollamada de curso.');
+    alert('No dictas materias en este grado, así que no puedes iniciar una videollamada de grado.');
     return;
   }
   if (materias.length === 1) {
     abrirVideollamadaDocente(materias[0].docente_materia_id);
     return;
   }
-  const sel = document.getElementById('selVideollamadaCurso');
+  const sel = document.getElementById('selVideollamadaGrado');
   sel.innerHTML = materias.map(m =>
     `<option value="${m.docente_materia_id}">${m.materia}</option>`
   ).join('');
-  document.getElementById('modalVideollamadaCurso').style.display = 'flex';
+  document.getElementById('modalVideollamadaGrado').style.display = 'flex';
 }
 
-function cerrarModalVideollamadaCurso() {
-  document.getElementById('modalVideollamadaCurso').style.display = 'none';
+function cerrarModalVideollamadaGrado() {
+  document.getElementById('modalVideollamadaGrado').style.display = 'none';
 }
 
-function confirmarVideollamadaCurso() {
-  const id = document.getElementById('selVideollamadaCurso').value;
-  cerrarModalVideollamadaCurso();
+function confirmarVideollamadaGrado() {
+  const id = document.getElementById('selVideollamadaGrado').value;
+  cerrarModalVideollamadaGrado();
   abrirVideollamadaDocente(id);
 }
 
 /* ══════════════════════════════════
    PIZARRÓN
 ══════════════════════════════════ */
-/* El pizarrón del curso que dirige el docente es una "materia" más:
-   se identifica con materia=0. Las materias que dicta en ese curso
+/* El pizarrón del grado que dirige el docente es una "materia" más:
+   se identifica con materia=0. Las materias que dicta en ese grado
    tienen su propio pizarrón, separado de este. */
 function abrirPizarron() {
-  if (!grupoDirigido?.id) {
-    alert('Todavía no se cargó tu curso dirigido. Espera un momento e inténtalo de nuevo.');
+  if (!gradoDirigido?.id) {
+    alert('Todavía no se cargó tu grado dirigido. Espera un momento e inténtalo de nuevo.');
     return;
   }
-  window.open(`pizarron.html?grupo=${encodeURIComponent(grupoDirigido.id)}&materia=0`, '_blank');
+  window.open(`pizarron.html?grado=${encodeURIComponent(gradoDirigido.id)}&materia=0`, '_blank');
 }
 
 /* ══════════════════════════════════
    INIT
 ══════════════════════════════════ */
-cargarMisCursos();       // Vista por cursos: es la primera pantalla al entrar.
-cargarMiGrupoDirector();
+cargarMisGrados();       // Vista por grados: es la primera pantalla al entrar.
+cargarMiGradoDirector();
 cargarMisMaterias();
 </script>
 <script src="chat-drawer-inyector.js"></script>
-<script src="sia-chat-curso.js"></script>
+<script src="sia-chat-grado.js"></script>
 <script src="sia-identidad.js"></script>
 </body>
 </html>

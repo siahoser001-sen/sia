@@ -86,7 +86,7 @@ const correoInvitacionEstudiante = ({ email, link, nombre_institucion }) => ({
     <p>El administrador de <b>${nombre_institucion}</b> te agregó como estudiante en el Sistema de Información Académico.</p>
     <p>Para activar tu cuenta y definir tu contraseña, entra a este link (válido por 48 horas):</p>
     <p><a href="${link}">${link}</a></p>
-    <p>Después de activar tu cuenta, pídele a tu director de curso el código de tu grupo para matricularte.</p>
+    <p>Después de activar tu cuenta, pídele a tu director de grado el código de tu grado para matricularte.</p>
     <p>Si no esperabas esta invitación, puedes ignorar este correo.</p>`,
 });
 

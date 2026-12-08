@@ -1,4 +1,4 @@
-// Reparación puntual de una matrícula trasladada al grupo equivocado.
+// Reparación puntual de una matrícula trasladada al grado equivocado.
 // Por defecto solo muestra el SQL; --ejecutar exige confirmación interactiva.
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -11,7 +11,7 @@ function parsearArgs(argv) {
       args.ejecutar = true;
     } else if ([
       '--estudiante', '--matricula-origen', '--matricula-destino',
-      '--grupo-origen', '--grupo-destino', '--anio',
+      '--grado-origen', '--grado-destino', '--anio',
     ].includes(arg)) {
       args[arg.slice(2)] = argv[++i];
     } else if (arg === '--ayuda' || arg === '-h') {
@@ -27,24 +27,24 @@ function imprimirUso() {
   console.log(
     'Uso: node scripts/reparar-traslado-estudiante.js ' +
     '--estudiante <UUID> --matricula-origen <UUID> --matricula-destino <UUID> ' +
-    '--grupo-origen <UUID> --grupo-destino <UUID> --anio <año> [--ejecutar]'
+    '--grado-origen <UUID> --grado-destino <UUID> --anio <año> [--ejecutar]'
   );
   console.log('Sin --ejecutar, solo imprime el SQL de reparación.');
 }
 
-function crearSql({ estudiante, matriculaOrigen, matriculaDestino, grupoOrigen, grupoDestino, anio }) {
+function crearSql({ estudiante, matriculaOrigen, matriculaDestino, gradoOrigen, gradoDestino, anio }) {
   return [
     `UPDATE matriculas
 SET estado = 'trasladada', fecha_retiro = CURRENT_DATE
 WHERE estudiante_id = '${estudiante}'
-  AND grupo_id = '${grupoOrigen}'
+  AND grado_id = '${gradoOrigen}'
   AND id = '${matriculaOrigen}'
   AND anio_lectivo = ${anio}
   AND estado = 'activa';`,
     `UPDATE matriculas
 SET estado = 'activa', fecha_retiro = NULL
 WHERE estudiante_id = '${estudiante}'
-  AND grupo_id = '${grupoDestino}'
+  AND grado_id = '${gradoDestino}'
   AND id = '${matriculaDestino}'
   AND anio_lectivo = ${anio}
   AND estado = 'trasladada';`,
@@ -56,16 +56,16 @@ function validarIdentificadores(args) {
     ['estudiante', args.estudiante],
     ['matrícula origen', args['matricula-origen']],
     ['matrícula destino', args['matricula-destino']],
-    ['grupo origen', args['grupo-origen']],
-    ['grupo destino', args['grupo-destino']],
+    ['grado origen', args['grado-origen']],
+    ['grado destino', args['grado-destino']],
   ];
   for (const [nombre, valor] of campos) {
     if (!valor || !UUID_RE.test(valor)) {
       throw new Error(`Falta un UUID válido para ${nombre}.`);
     }
   }
-  if (args['grupo-origen'] === args['grupo-destino']) {
-    throw new Error('El grupo origen y el destino deben ser distintos.');
+  if (args['grado-origen'] === args['grado-destino']) {
+    throw new Error('El grado origen y el destino deben ser distintos.');
   }
   if (!/^\d{4}$/.test(args.anio || '')) {
     throw new Error('Indica un año lectivo válido con --anio.');
@@ -108,59 +108,59 @@ async function ejecutar(args, sql) {
     const [origen] = await conn.query(
       `SELECT mt.id, mt.anio_lectivo
        FROM matriculas mt
-       WHERE mt.id = ? AND mt.estudiante_id = ? AND mt.grupo_id = ?
+       WHERE mt.id = ? AND mt.estudiante_id = ? AND mt.grado_id = ?
          AND mt.anio_lectivo = ? AND mt.estado = 'activa'
        FOR UPDATE`,
-      [args['matricula-origen'], args.estudiante, args['grupo-origen'], args.anio]
+      [args['matricula-origen'], args.estudiante, args['grado-origen'], args.anio]
     );
     const [destino] = await conn.query(
       `SELECT mt.id, mt.anio_lectivo
        FROM matriculas mt
-       WHERE mt.id = ? AND mt.estudiante_id = ? AND mt.grupo_id = ?
+       WHERE mt.id = ? AND mt.estudiante_id = ? AND mt.grado_id = ?
          AND mt.anio_lectivo = ? AND mt.estado = 'trasladada'
        FOR UPDATE`,
-      [args['matricula-destino'], args.estudiante, args['grupo-destino'], args.anio]
+      [args['matricula-destino'], args.estudiante, args['grado-destino'], args.anio]
     );
-    const [destinoGrupo] = await conn.query(
+    const [destinoGrado] = await conn.query(
       `SELECT gd.id, gd.capacidad_max
-       FROM grupos go
-       JOIN grados gro ON gro.id = go.grado_id
-       JOIN grupos gd ON gd.id = ?
-       JOIN grados grd ON grd.id = gd.grado_id
+       FROM grados go
+       JOIN cursos gro ON gro.id = go.curso_id
+       JOIN grados gd ON gd.id = ?
+       JOIN cursos grd ON grd.id = gd.curso_id
        WHERE go.id = ? AND gro.institucion_id = grd.institucion_id
          AND go.activo = TRUE AND gd.activo = TRUE
        FOR UPDATE`,
-      [args['grupo-destino'], args['grupo-origen']]
+      [args['grado-destino'], args['grado-origen']]
     );
-    if (!destinoGrupo.length) {
+    if (!destinoGrado.length) {
       throw new Error('Origen/destino inválido, inactivo o de instituciones distintas.');
     }
     if (origen.length !== 1 || destino.length !== 1) {
-      throw new Error('No coinciden las matrículas de origen/destino con el estudiante, curso, año y estado esperados.');
+      throw new Error('No coinciden las matrículas de origen/destino con el estudiante, grado, año y estado esperados.');
     }
 
     const [activas] = await conn.query(
-      `SELECT id, grupo_id
+      `SELECT id, grado_id
        FROM matriculas
        WHERE estudiante_id = ? AND estado = 'activa'
        FOR UPDATE`,
       [args.estudiante]
     );
-    const cantidadEnOrigen = activas.filter(m => m.grupo_id === args['grupo-origen']).length;
-    const activaEnOtroGrupo = activas.some(m => m.grupo_id !== args['grupo-origen']);
+    const cantidadEnOrigen = activas.filter(m => m.grado_id === args['grado-origen']).length;
+    const activaEnOtroGrado = activas.some(m => m.grado_id !== args['grado-origen']);
 
-    if (activaEnOtroGrupo || cantidadEnOrigen !== 1) {
+    if (activaEnOtroGrado || cantidadEnOrigen !== 1) {
       throw new Error('El estudiante tiene matrículas activas adicionales; se requiere revisión manual.');
     }
 
     const [[{ ocupados }]] = await conn.query(
       `SELECT COUNT(*) AS ocupados
        FROM matriculas
-       WHERE grupo_id = ? AND estado = 'activa'`,
-      [args['grupo-destino']]
+       WHERE grado_id = ? AND estado = 'activa'`,
+      [args['grado-destino']]
     );
-    if (ocupados >= destinoGrupo[0].capacidad_max) {
-      throw new Error('El grupo destino ya alcanzó su capacidad máxima.');
+    if (ocupados >= destinoGrado[0].capacidad_max) {
+      throw new Error('El grado destino ya alcanzó su capacidad máxima.');
     }
 
     const [actualizacion] = await conn.query(sql[0]);
@@ -169,7 +169,7 @@ async function ejecutar(args, sql) {
     }
     const [reactivacion] = await conn.query(sql[1]);
     if (reactivacion.affectedRows !== 1) {
-      throw new Error('No se reactivó exactamente una matrícula histórica del grupo destino.');
+      throw new Error('No se reactivó exactamente una matrícula histórica del grado destino.');
     }
     await conn.commit();
     console.log('Reparación aplicada. Las notas y asistencias históricas no se modificaron.');
@@ -193,8 +193,8 @@ async function main() {
     estudiante: args.estudiante,
     matriculaOrigen: args['matricula-origen'],
     matriculaDestino: args['matricula-destino'],
-    grupoOrigen: args['grupo-origen'],
-    grupoDestino: args['grupo-destino'],
+    gradoOrigen: args['grado-origen'],
+    gradoDestino: args['grado-destino'],
     anio: args.anio,
   });
   console.log('SQL que se propone aplicar:\n');

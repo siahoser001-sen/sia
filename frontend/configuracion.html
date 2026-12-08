@@ -36,7 +36,6 @@
   html[data-ui-motion="1"] *,html[data-ui-motion="1"] *::before,html[data-ui-motion="1"] *::after{animation:none !important;transition:none !important}
   html[data-ui-density="1"] .main{padding-top:0.6rem;gap:0.7rem}
   html[data-ui-density="1"] .topbar{padding-top:0.5rem;padding-bottom:0.5rem}
-  html[data-ui-density="1"] .sidebar{padding-top:0.8rem;padding-bottom:0.8rem}
   html[data-ui-density="1"] th,html[data-ui-density="1"] td{padding-top:0.2rem !important;padding-bottom:0.2rem !important}
   html[data-ui-density="1"] .modal{padding:1.25rem !important}
   html[data-ui-density="1"] .card-header{margin-bottom:0.5rem}
@@ -55,7 +54,7 @@
   <style>
   /* Modo integrado: cuando esta página se abre dentro del panel (?shell=1)
      no se renderizan el sidebar ni el topbar (los pone el panel anfitrión). */
-  html.shell .sidebar{display:none}
+
   html.shell .topbar{display:none}
   html.shell .main{margin-left:0;padding:1rem;min-height:100vh}
   html.shell .sia-fondo{display:none}
@@ -403,106 +402,6 @@ var miniFondos = '';
     }
 
     /* ════════════════════════════════
-       SIDEBAR
-    ════════════════════════════════ */
-    .sidebar {
-      position: fixed; top: 0; left: 0; bottom: 0;
-      width: 230px; z-index: 100;
-      display: flex; flex-direction: column;
-      padding: 1.5rem 1rem;
-      background: var(--sidebar-bg);
-      backdrop-filter: var(--blur-strong);
-      -webkit-backdrop-filter: var(--blur-strong);
-      border-right: 1px solid var(--glass-border);
-    }
-
-    /* Logo */
-    .sidebar-logo {
-      display: flex; align-items: center; gap: 0.75rem;
-      padding: 0.5rem 0.5rem 0;
-      margin-bottom: 2rem;
-    }
-    .sidebar-logo img {
-      width: 38px; height: 38px; object-fit: contain;
-      filter: drop-shadow(0 0 8px rgba(147,197,253,0.5));
-    }
-    .logo-fallback {
-      width: 38px; height: 38px; border-radius: 10px;
-      background: linear-gradient(135deg,var(--blue),var(--purple));
-      display: flex; align-items: center; justify-content: center;
-      font-family: var(--font-d); font-weight: 800; font-size: 17px; color: white;
-    }
-    .logo-txt { line-height: 1; }
-    .logo-txt .sigla {
-      font-family: var(--font-d); font-size: 1.5rem; font-weight: 800;
-      background: linear-gradient(135deg, var(--blue-light), #C4B5FD);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-      background-clip: text; letter-spacing: -0.5px;
-    }
-    .logo-txt .rol {
-      font-size: 0.62rem; font-weight: 600; letter-spacing: 0.10em;
-      text-transform: uppercase; color: var(--text-3); margin-top: 1px;
-    }
-
-    /* Nav */
-    .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-
-    .nav-section {
-      font-size: 0.60rem; font-weight: 700; letter-spacing: 0.10em;
-      text-transform: uppercase; color: var(--text-3);
-      padding: 1rem 0.6rem 0.4rem;
-    }
-
-    .nav-item {
-      display: flex; align-items: center; gap: 0.65rem;
-      padding: 0.6rem 0.75rem; border-radius: var(--r-md);
-      font-size: 0.84rem; font-weight: 500; color: var(--text-2);
-      cursor: pointer; text-decoration: none;
-      transition: background 150ms, color 150ms;
-      position: relative; white-space: nowrap; overflow: hidden;
-    }
-    .nav-item:hover { background: var(--glass-bg); color: var(--text-1); }
-    .nav-item.activo {
-      background: rgba(59,130,246,0.22);
-      color: var(--blue-light);
-      border: 1px solid rgba(59,130,246,0.30);
-    }
-    .nav-item.activo::before {
-      content: '';
-      position: absolute; left: -16px; top: 50%; transform: translateY(-50%);
-      width: 3px; height: 55%; background: var(--blue); border-radius: 0 2px 2px 0;
-    }
-    .nav-icon { width: 16px; height: 16px; flex-shrink: 0; }
-
-    /* Perfil en sidebar */
-    .sidebar-profile {
-      margin-top: auto;
-      border-top: 1px solid var(--glass-border);
-      padding-top: 1rem;
-      display: flex; align-items: center; gap: 0.65rem;
-      padding: 0.75rem 0.5rem;
-      border-radius: var(--r-md);
-      cursor: pointer;
-      transition: background 150ms;
-    }
-    .sidebar-profile:hover { background: var(--glass-bg); }
-    .avatar-sm {
-      width: 34px; height: 34px; border-radius: var(--r-full);
-      border: 2px solid var(--glass-border);
-      background: rgba(59,130,246,0.25);
-      display: flex; align-items: center; justify-content: center;
-      font-family: var(--font-d); font-weight: 700; font-size: 13px;
-      color: var(--blue-light); flex-shrink: 0; overflow: hidden;
-    }
-    .avatar-sm img { width: 100%; height: 100%; object-fit: cover; }
-    .profile-info { overflow: hidden; }
-    .profile-name {
-      font-size: 0.82rem; font-weight: 600; color: var(--text-1);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .profile-role { font-size: 0.68rem; color: var(--text-3); margin-top: 1px; }
-
-    /* ════════════════════════════════
        MAIN
     ════════════════════════════════ */
     .main {
@@ -790,81 +689,20 @@ var miniFondos = '';
       .grid-main  { grid-template-columns: 1fr; }
     }
     @media (max-width: 760px) {
-      .sidebar { display: none; }
       .main { margin-left: 0; padding: 1rem; }
       .grid-stats { grid-template-columns: 1fr 1fr; }
     }
   </style>
   <script src="sia-sesion.js"></script>
   <script src="sia-utils.js"></script>
+  <link rel="stylesheet" href="css/sidebar.css">
 </head>
 <body>
+<script src="js/sidebar.js"></script>
 
 <!-- ════════ FONDO ════════ -->
 <div class="sia-fondo" id="siaFondo"></div>
 
-<!-- ════════ SIDEBAR ════════ -->
-<aside class="sidebar">
-
-  <!-- Logo -->
-  <div class="sidebar-logo">
-<img src="static/logo/SIA_LOGO.svg?v=2" id="logoInstImg" alt="SIA"
-         onerror="this.style.display='none'; document.getElementById('logoFb').style.display='flex'" />
-    <div class="logo-fallback" id="logoFb" style="display:none">S</div>
-    <input type="file" id="inputLogoInst" accept="image/jpeg,image/png,image/webp" style="display:none">
-    <div class="logo-txt">
-      <div class="sigla">SIA</div>
-      <div class="rol">Superadministrador</div>
-    </div>
-  </div>
-
-  <!-- Nav -->
-  <nav class="sidebar-nav">
-    <div class="nav-section">Principal</div>
-
-    <a class="nav-item" id="navInstituciones" href="instituciones.html">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
-      </svg>
-      Instituciones
-    </a>
-
-    <a class="nav-item" id="navDashboard" href="panel-superadmin.html">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
-      </svg>
-      Dashboard
-    </a>
-
-    <div class="nav-section">Contenido</div>
-
-    <a class="nav-item" id="navPublicaciones" href="panel-superadmin.html#seccionPublicaciones">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
-      </svg>
-      Publicaciones globales
-    </a>
-
-    <div class="nav-section">Sistema</div>
-
-    <a class="nav-item activo" id="navConfiguracion" href="configuracion.html">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/>
-      </svg>
-      Configuración
-    </a>
-  </nav>
-
-  <!-- Perfil -->
-  <div class="sidebar-profile" id="btnPerfil">
-    <div class="avatar-sm" id="sidebarAvatar">S</div>
-    <div class="profile-info">
-      <div class="profile-name" id="perfilNombre">Superadmin</div>
-      <div class="profile-role">Ver perfil</div>
-    </div>
-  </div>
-
-</aside>
 
 <!-- ════════ MAIN ════════ -->
 <main class="main">

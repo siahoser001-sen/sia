@@ -3,12 +3,12 @@
 //  Generador de datos de prueba del SIA (ROADMAP Ronda E3).
 //
 //  Crea (o completa) una institución de prueba COMPLETA y coherente:
-//    • 2 grados (6°, 7°) y 3 cursos (601, 602, 701)
-//    • 4 periodos académicos del año en curso
-//    • 8 materias generales (asignadas a los 3 cursos)
-//    - Docentes: 8 por curso (co-docencia: 2 docentes por materia),
-//      cada docente dicta en UN solo curso.
-//    • ~81 estudiantes (27 por curso) con matrícula activa.
+//    • 2 cursos (6°, 7°) y 3 grados (601, 602, 701)
+//    • 4 periodos académicos del año en grado
+//    • 8 materias generales (asignadas a los 3 grados)
+//    - Docentes: 8 por grado (co-docencia: 2 docentes por materia),
+//      cada docente dicta en UN solo grado.
+//    • ~81 estudiantes (27 por grado) con matrícula activa.
 //    • 1 acudiente principal por estudiante.
 //
 //  Es IDEMPOTENTE: usa IDs deterministas + INSERT IGNORE, así que
@@ -73,14 +73,11 @@ const MATERIAS = [
   { nombre: 'Tecnología',        area: 'Tecnología e Informática' },
 ];
 
+const CURSOS = [6, 7];
 const GRADOS = [
-  { nombre: '6', nivel: 'Básica Secundaria', orden: 6 },
-  { nombre: '7', nivel: 'Básica Secundaria', orden: 7 },
-];
-const GRUPOS = [
-  { grado: '6', nombre: '01' },
-  { grado: '6', nombre: '02' },
-  { grado: '7', nombre: '01' },
+  { curso: 6, numero: '01' },
+  { curso: 6, numero: '02' },
+  { curso: 7, numero: '01' },
 ];
 const PERIODOS = [
   { n: 1, nombre: 'Bimestre 1', ini: `${ANIO}-02-01`, fin: `${ANIO}-04-10` },
@@ -89,8 +86,8 @@ const PERIODOS = [
   { n: 4, nombre: 'Bimestre 4', ini: `${ANIO}-09-21`, fin: `${ANIO}-11-30` },
 ];
 
-const DOCENTES_POR_GRUPO = 8;
-const ESTUDIANTES_POR_GRUPO = 27;
+const DOCENTES_POR_GRADO = 8;
+const ESTUDIANTES_POR_GRADO = 27;
 
 function nombrePersona(i) {
   return {
@@ -142,29 +139,28 @@ async function main() {
       [nid(), instId, PERIODOS.length, 'bimestre']
     );
 
-    // 4) Grados
-    const grados = {};
-    let orden = 1;
-    for (const g of GRADOS) {
+    // 4) Cursos
+    const cursos = {};
+    for (const numero of CURSOS) {
       const id = nid();
       await conn.query(
-        `INSERT IGNORE INTO grados (id, institucion_id, nombre, nivel, orden) VALUES (?, ?, ?, ?, ?)`,
-        [id, instId, g.nombre, 'Básica Secundaria', orden++]
+        `INSERT IGNORE INTO cursos (id, institucion_id, numero) VALUES (?, ?, ?)`,
+        [id, instId, numero]
       );
-      grados[g.nombre] = id;
+      cursos[numero] = id;
     }
 
-    // 5) Grupos (sin director todavía)
-    const grupos = [];
-    for (const gr of GRUPOS) {
+    // 5) Grados (sin director todavía)
+    const grados = [];
+    for (const gr of GRADOS) {
       const id = nid();
-      const codigo = `${gr.grado}${gr.nombre}`;
+      const codigo = `${gr.curso}${gr.numero}`;
       await conn.query(
-        `INSERT IGNORE INTO grupos (id, grado_id, anio_lectivo, nombre, capacidad_max, codigo_matricula, codigo_activo)
-         VALUES (?, ?, ?, ?, ?, ?, TRUE)`,
-        [id, grados[gr.grado], ANIO, gr.nombre, ESTUDIANTES_POR_GRUPO + 5, codigo]
+        `INSERT IGNORE INTO grados (id, curso_id, numero, capacidad_max, codigo_matricula, codigo_activo)
+         VALUES (?, ?, ?, ?, ?, TRUE)`,
+        [id, cursos[gr.curso], gr.numero, ESTUDIANTES_POR_GRADO + 5, codigo]
       );
-      grupos.push({ id, codigo, grado: gr.grado, nombre: gr.nombre });
+      grados.push({ id, codigo, curso: gr.curso, numero: gr.numero });
     }
 
     // 6) Periodos
@@ -180,24 +176,24 @@ async function main() {
       periodos.push(id);
     }
 
-    // 7) Materias generales (sin grado/curso)
+    // 7) Materias generales (sin curso/grado)
     const materias = [];
     for (const m of MATERIAS) {
       const id = nid();
       await conn.query(
-        `INSERT IGNORE INTO materias (id, institucion_id, area_id, grado_id, grupo_id, nombre, activa)
-         VALUES (?, ?, ?, NULL, NULL, ?, TRUE)`,
+        `INSERT IGNORE INTO materias (id, institucion_id, area_id, nombre, activa)
+         VALUES (?, ?, ?, ?, TRUE)`,
         [id, instId, areaId[m.area], m.nombre]
       );
       materias.push({ id, nombre: m.nombre });
     }
 
-    // 8) Docentes: 8 por curso (cada uno en UN solo curso)
+    // 8) Docentes: 8 por grado (cada uno en UN solo grado)
     let idxDoc = 0;
-    const docentesPorGrupo = {};
-    for (const grupo of grupos) {
-      docentesPorGrupo[grupo.id] = [];
-      for (let k = 0; k < DOCENTES_POR_GRUPO; k++) {
+    const docentesPorGrado = {};
+    for (const grado of grados) {
+      docentesPorGrado[grado.id] = [];
+      for (let k = 0; k < DOCENTES_POR_GRADO; k++) {
         const id = nid();
         idxDoc += 1;
         const { nombres, apellidos } = nombrePersona(idxDoc * 2);
@@ -208,26 +204,26 @@ async function main() {
           [id, instId, nombres, apellidos, '7710' + String(idxDoc).padStart(6, '0'),
            `docente${idxDoc}@${DOMINIO}`, hash]
         );
-        docentesPorGrupo[grupo.id].push(id);
+        docentesPorGrado[grado.id].push(id);
       }
-      // Director del curso = primer docente
-      await conn.query(`UPDATE grupos SET director_id = ? WHERE id = ?`, [docentesPorGrupo[grupo.id][0], grupo.id]);
+      // Director del grado = primer docente
+      await conn.query(`UPDATE grados SET director_id = ? WHERE id = ?`, [docentesPorGrado[grado.id][0], grado.id]);
     }
 
-    // 9) materias_curso: cada curso ofrece todas las materias
-    for (const grupo of grupos) {
+    // 9) materias_grado: cada grado ofrece todas las materias
+    for (const grado of grados) {
       for (const m of materias) {
         await conn.query(
-          `INSERT IGNORE INTO materias_curso (id, institucion_id, grupo_id, materia_id)
+          `INSERT IGNORE INTO materias_grado (id, institucion_id, grado_id, materia_id)
            VALUES (?, ?, ?, ?)`,
-          [nid(), instId, grupo.id, m.id]
+          [nid(), instId, grado.id, m.id]
         );
       }
     }
 
     // 10) docentes_materias: 2 docentes por materia en cada periodo
-    for (const grupo of grupos) {
-      const doc = docentesPorGrupo[grupo.id];
+    for (const grado of grados) {
+      const doc = docentesPorGrado[grado.id];
       for (let mi = 0; mi < materias.length; mi++) {
         const d1 = doc[(mi * 2) % doc.length];
         const d2 = doc[(mi * 2 + 1) % doc.length];
@@ -235,9 +231,9 @@ async function main() {
           for (const docId of [d1, d2]) {
             await conn.query(
               `INSERT IGNORE INTO docentes_materias
-                 (id, docente_id, materia_id, institucion_id, grupo_id, periodo_id)
+                 (id, docente_id, materia_id, institucion_id, grado_id, periodo_id)
                VALUES (?, ?, ?, ?, ?, ?)`,
-              [nid(), docId, materias[mi].id, instId, grupo.id, periodoId]
+              [nid(), docId, materias[mi].id, instId, grado.id, periodoId]
             );
           }
         }
@@ -247,8 +243,8 @@ async function main() {
     // 11) Estudiantes + matrícula + acudiente principal
     let idxEst = 0;
     let idxAcu = 0;
-    for (const grupo of grupos) {
-      for (let s = 0; s < ESTUDIANTES_POR_GRUPO; s++) {
+    for (const grado of grados) {
+      for (let s = 0; s < ESTUDIANTES_POR_GRADO; s++) {
         idxEst += 1;
         const estId = nid();
         const { nombres, apellidos } = nombrePersona(idxEst * 5);
@@ -267,9 +263,9 @@ async function main() {
 
         // Matrícula activa
         await conn.query(
-          `INSERT IGNORE INTO matriculas (id, estudiante_id, grupo_id, anio_lectivo, codigo_confirmado, estado)
+          `INSERT IGNORE INTO matriculas (id, estudiante_id, grado_id, anio_lectivo, codigo_confirmado, estado)
            VALUES (?, ?, ?, ?, ?, 'activa')`,
-          [nid(), estId, grupo.id, ANIO, grupo.codigo]
+          [nid(), estId, grado.id, ANIO, grado.codigo]
         );
 
         // Acudiente principal
@@ -302,9 +298,9 @@ async function main() {
 
     console.log('Datos de prueba generados/actualizados correctamente.\n');
     console.log(`  Institución:  Colegio de Prueba SIA  (id ${instId})`);
-    console.log(`  Cursos:       ${grupos.map(g => g.codigo).join(', ')}`);
-    console.log(`  Docentes:     ${grupos.length * DOCENTES_POR_GRUPO}`);
-    console.log(`  Estudiantes:  ${grupos.length * ESTUDIANTES_POR_GRUPO}`);
+    console.log(`  Grados:       ${grados.map(g => g.codigo).join(', ')}`);
+    console.log(`  Docentes:     ${grados.length * DOCENTES_POR_GRADO}`);
+    console.log(`  Estudiantes:  ${grados.length * ESTUDIANTES_POR_GRADO}`);
     console.log('  Contraseña para TODAS las cuentas:  ' + CLAVE);
     console.log(`\n  Admin -> rector@${DOMINIO}`);
     console.log(`  Ejemplos -> docente1@${DOMINIO}  |  estudiante1@${DOMINIO}  |  acudiente1@${DOMINIO}`);

@@ -1,10 +1,10 @@
 // ============================================================
 //  informe-didactico.controller.js — MySQL
-//  Informe didáctico del curso (ROADMAP D9): promedio total del
-//  curso, materias de mejor a peor, horas/semana y horas al año
+//  Informe didáctico del grado (ROADMAP D9): promedio total del
+//  grado, materias de mejor a peor, horas/semana y horas al año
 //  (franjas del horario × semanas del ciclo, D6), fallas históricas
-//  por materia y resumen de asistencia diaria del curso. Lo usa el director
-//  del curso (o admin/superadmin)
+//  por materia y resumen de asistencia diaria del grado. Lo usa el director
+//  del grado (o admin/superadmin)
 //  como documento de análisis pedagógico.
 // ============================================================
 
@@ -12,30 +12,30 @@ const PDFDocument = require('pdfkit');
 const pool = require('../config/db');
 const { obtenerCiclo } = require('../utils/ciclo.util');
 const {
-  condicionMateriaEnGrupo,
-  parametrosMateriaEnGrupo,
-} = require('../utils/materias-curso.util');
+  condicionMateriaEnGrado,
+  parametrosMateriaEnGrado,
+} = require('../utils/materias-grado.util');
 const {
   obtenerResumenAsistenciaDia,
   totalizarResumenAsistenciaDia,
 } = require('../services/asistencia-dia.service');
 
-async function datosGrupo(grupoId) {
+async function datosGrado(gradoId) {
   const [rows] = await pool.query(
-    `SELECT g.id, g.nombre AS grupo_nombre, g.director_id,
-            gr.nombre AS grado_nombre, gr.institucion_id
-     FROM grupos g JOIN grados gr ON gr.id = g.grado_id
+    `SELECT g.id, g.numero AS grado_numero, g.director_id,
+            gr.numero AS curso_numero, gr.institucion_id
+     FROM grados g JOIN cursos gr ON gr.id = g.curso_id
      WHERE g.id = ?`,
-    [grupoId]
+    [gradoId]
   );
   return rows.length ? rows[0] : null;
 }
 
-async function puedeVerInforme(req, grupo) {
-  if (!grupo) return false;
+async function puedeVerInforme(req, grado) {
+  if (!grado) return false;
   if (req.usuario.rol === 'superadmin') return true;
-  if (req.usuario.rol === 'admin') return grupo.institucion_id === req.usuario.institucion_id;
-  if (req.usuario.rol === 'docente') return grupo.director_id === req.usuario.id;
+  if (req.usuario.rol === 'admin') return grado.institucion_id === req.usuario.institucion_id;
+  if (req.usuario.rol === 'docente') return grado.director_id === req.usuario.id;
   return false;
 }
 
@@ -64,11 +64,11 @@ function promedioPonderado(rows) {
   return pesos > 0 ? Number(((ponderada / pesos) * 10).toFixed(2)) : null;
 }
 
-async function armarDatos(grupo, anio) {
+async function armarDatos(grado, anio) {
   const [institucion] = await pool.query(
     `SELECT i.nombre AS institucion_nombre, i.municipio, i.departamento
      FROM instituciones i WHERE i.id = ?`,
-    [grupo.institucion_id]
+    [grado.institucion_id]
   );
   const inst = institucion.length ? institucion[0] : { institucion_nombre: 'Institución', municipio: null, departamento: null };
 
@@ -76,7 +76,7 @@ async function armarDatos(grupo, anio) {
     `SELECT id, nombre, fecha_inicio, fecha_fin FROM periodos_academicos
      WHERE institucion_id = ? AND anio_lectivo = ?
      ORDER BY numero_periodo`,
-    [grupo.institucion_id, anio]
+    [grado.institucion_id, anio]
   );
   if (!periodos.length) return null;
   const periodoIds = periodos.map(p => p.id);
@@ -86,21 +86,22 @@ async function armarDatos(grupo, anio) {
   const [materias] = await pool.query(
     `SELECT m.id, m.nombre, a.nombre AS area_nombre, a.color_hex
      FROM materias m JOIN areas a ON a.id = m.area_id
-     WHERE ${condicionMateriaEnGrupo()} AND m.activa = TRUE
+     WHERE ${condicionMateriaEnGrado()} AND m.activa = TRUE
      ORDER BY a.nombre, m.nombre`,
-    parametrosMateriaEnGrupo(grupo.id)
+    parametrosMateriaEnGrado(grado.id)
   );
   const matIds = materias.map(m => m.id);
 
-  // Notas (cualquier estudiante del curso) → promedio por materia.
+  // Notas (cualquier estudiante del grado) → promedio por materia.
   let notas = [];
   if (matIds.length && periodoIds.length) {
     [notas] = await pool.query(
       `SELECT n.estudiante_id, n.materia_id, n.periodo_id, n.valor, n.valor_max, n.peso_pct
        FROM notas n
-       WHERE n.materia_id IN (${matIds.map(() => '?').join(',')})
+       WHERE n.grado_id = ?
+         AND n.materia_id IN (${matIds.map(() => '?').join(',')})
          AND n.periodo_id IN (${periodoIds.map(() => '?').join(',')})`,
-      [...matIds, ...periodoIds]
+      [grado.id, ...matIds, ...periodoIds]
     );
   }
   const porKey = {};
@@ -123,9 +124,9 @@ async function armarDatos(grupo, anio) {
   if (matIds.length) {
     const [franjas] = await pool.query(
       `SELECT materia_id, COUNT(*) AS tot FROM horarios
-       WHERE grupo_id = ? AND materia_id IN (${matIds.map(() => '?').join(',')})
+       WHERE grado_id = ? AND materia_id IN (${matIds.map(() => '?').join(',')})
        GROUP BY materia_id`,
-      [grupo.id, ...matIds]
+      [grado.id, ...matIds]
     );
     for (const f of franjas) horas[f.materia_id] = f.tot;
   }
@@ -135,15 +136,15 @@ async function armarDatos(grupo, anio) {
   if (matIds.length) {
     const [fallasRows] = await pool.query(
       `SELECT materia_id, COUNT(*) AS tot FROM asistencia
-       WHERE estado = 'ausente' AND fecha BETWEEN ? AND ?
+       WHERE grado_id = ? AND estado = 'ausente' AND fecha BETWEEN ? AND ?
          AND materia_id IN (${matIds.map(() => '?').join(',')})
        GROUP BY materia_id`,
-      [desde, hasta, ...matIds]
+      [grado.id, desde, hasta, ...matIds]
     );
     for (const f of fallasRows) fallas[f.materia_id] = f.tot;
   }
 
-  const ciclo = await obtenerCiclo(grupo.institucion_id, anio);
+  const ciclo = await obtenerCiclo(grado.institucion_id, anio);
   const semanas = ciclo ? ciclo.semanas : 0;
 
   const materia = materias.map(m => {
@@ -162,53 +163,53 @@ async function armarDatos(grupo, anio) {
   }).sort((a, b) => (b.promedio ?? -1) - (a.promedio ?? -1));
 
   const conPromedio = materia.filter(m => m.promedio !== null);
-  const promedioCurso = promedioSimple(conPromedio.map(m => m.promedio));
+  const promedioGrado = promedioSimple(conPromedio.map(m => m.promedio));
   const fallasTotales = materia.reduce((a, m) => a + m.fallas, 0);
-  const asistenciaCurso = totalizarResumenAsistenciaDia(
-    await obtenerResumenAsistenciaDia(grupo.id, desde, hasta)
+  const asistenciaGrado = totalizarResumenAsistenciaDia(
+    await obtenerResumenAsistenciaDia(grado.id, desde, hasta)
   );
   const horasTotalesAnio = materia.reduce((a, m) => a + m.horas_anio, 0);
 
   return {
     institucion: inst,
-    grupo: { id: grupo.id, grupo_nombre: grupo.grupo_nombre, grado_nombre: grupo.grado_nombre },
+    grado: { id: grado.id, grado_numero: grado.grado_numero, curso_numero: grado.curso_numero },
     anio_lectivo: anio,
     semanas: semanas,
     total_estudiantes_matriculados: null, // se llena en el controller si hace falta
     materias: materia,
-    promedio_curso: promedioCurso,
+    promedio_grado: promedioGrado,
     fallas_totales: fallasTotales,
-    asistencia_curso: asistenciaCurso,
+    asistencia_grado: asistenciaGrado,
     horas_totales_anio: horasTotalesAnio,
   };
 }
 
 // ────────────────────────────────────────────────────────────
-//  GET /api/informe-didactico/curso/:grupoId?anio_lectivo=
+//  GET /api/informe-didactico/grado/:gradoId?anio_lectivo=
 //  Datos en JSON del informe didáctico.
 // ────────────────────────────────────────────────────────────
 exports.informeDidactico = async (req, res) => {
-  const { grupoId } = req.params;
+  const { gradoId } = req.params;
 
   try {
-    const grupo = await datosGrupo(grupoId);
-    if (!(await puedeVerInforme(req, grupo))) {
-      return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para ver el informe didáctico de este curso.' });
+    const grado = await datosGrado(gradoId);
+    if (!(await puedeVerInforme(req, grado))) {
+      return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para ver el informe didáctico de este grado.' });
     }
 
-    const anio = await resolverAnio(grupo.institucion_id, req.query.anio_lectivo);
+    const anio = await resolverAnio(grado.institucion_id, req.query.anio_lectivo);
     if (!anio) {
       return res.status(409).json({ ok: false, mensaje: 'Tu institución todavía no tiene periodos académicos creados.' });
     }
 
-    const datos = await armarDatos(grupo, anio);
+    const datos = await armarDatos(grado, anio);
     if (!datos) {
       return res.status(409).json({ ok: false, mensaje: `No hay periodos académicos creados para el año ${anio}.` });
     }
 
     const [matriculados] = await pool.query(
-      `SELECT COUNT(*) AS total FROM matriculas WHERE grupo_id = ? AND estado = 'activa'`,
-      [grupoId]
+      `SELECT COUNT(*) AS total FROM matriculas WHERE grado_id = ? AND estado = 'activa'`,
+      [gradoId]
     );
     datos.total_estudiantes_matriculados = matriculados[0].total;
 
@@ -231,11 +232,11 @@ function generarPdf(datos) {
     const ubicacion = [datos.institucion.municipio, datos.institucion.departamento].filter(Boolean).join(', ');
     if (ubicacion) doc.fontSize(10).font('Helvetica').text(ubicacion, { align: 'center' });
     doc.moveDown(0.5);
-    doc.fontSize(14).font('Helvetica-Bold').text('Informe didáctico del curso', { align: 'center' });
+    doc.fontSize(14).font('Helvetica-Bold').text('Informe didáctico del grado', { align: 'center' });
     doc.moveDown();
 
     doc.fontSize(11).font('Helvetica');
-    doc.text(`Curso: ${datos.grupo.grado_nombre} - ${datos.grupo.grupo_nombre}`);
+    doc.text(`Grado: ${datos.grado.curso_numero} - ${datos.grado.grado_numero}`);
     doc.text(`Año lectivo: ${datos.anio_lectivo} · Semanas del ciclo: ${datos.semanas}`);
     doc.text(`Estudiantes matriculados: ${datos.total_estudiantes_matriculados ?? 0}`);
     doc.moveDown();
@@ -276,10 +277,10 @@ function generarPdf(datos) {
     doc.moveDown(0.5);
 
     doc.font('Helvetica-Bold').fontSize(11);
-    doc.text(`Promedio total del curso: ${datos.promedio_curso !== null ? datos.promedio_curso : '—'}`);
+    doc.text(`Promedio total del grado: ${datos.promedio_grado !== null ? datos.promedio_grado : '—'}`);
     doc.text(`Fallas históricas por materia: ${datos.fallas_totales}`);
     doc.text(
-      `Asistencia diaria del curso: asistió ${datos.asistencia_curso.asistio}, tarde ${datos.asistencia_curso.tarde}, falta ${datos.asistencia_curso.falta}, justificada ${datos.asistencia_curso.justificada}`
+      `Asistencia diaria del grado: asistió ${datos.asistencia_grado.asistio}, tarde ${datos.asistencia_grado.tarde}, falta ${datos.asistencia_grado.falta}, justificada ${datos.asistencia_grado.justificada}`
     );
     doc.text(`Horas de clase totales al año: ${datos.horas_totales_anio}`);
 
@@ -292,36 +293,36 @@ function generarPdf(datos) {
 }
 
 // ────────────────────────────────────────────────────────────
-//  GET /api/informe-didactico/curso/:grupoId/imprimir?anio_lectivo=
+//  GET /api/informe-didactico/grado/:gradoId/imprimir?anio_lectivo=
 //  Descarga directa del PDF (no se guarda en el historial).
 // ────────────────────────────────────────────────────────────
 exports.imprimirInformeDidactico = async (req, res) => {
-  const { grupoId } = req.params;
+  const { gradoId } = req.params;
 
   try {
-    const grupo = await datosGrupo(grupoId);
-    if (!(await puedeVerInforme(req, grupo))) {
-      return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para ver el informe didáctico de este curso.' });
+    const grado = await datosGrado(gradoId);
+    if (!(await puedeVerInforme(req, grado))) {
+      return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para ver el informe didáctico de este grado.' });
     }
 
-    const anio = await resolverAnio(grupo.institucion_id, req.query.anio_lectivo);
+    const anio = await resolverAnio(grado.institucion_id, req.query.anio_lectivo);
     if (!anio) {
       return res.status(409).json({ ok: false, mensaje: 'Tu institución todavía no tiene periodos académicos creados.' });
     }
 
-    const datos = await armarDatos(grupo, anio);
+    const datos = await armarDatos(grado, anio);
     if (!datos) {
       return res.status(409).json({ ok: false, mensaje: `No hay periodos académicos creados para el año ${anio}.` });
     }
 
     const [matriculados] = await pool.query(
-      `SELECT COUNT(*) AS total FROM matriculas WHERE grupo_id = ? AND estado = 'activa'`,
-      [grupoId]
+      `SELECT COUNT(*) AS total FROM matriculas WHERE grado_id = ? AND estado = 'activa'`,
+      [gradoId]
     );
     datos.total_estudiantes_matriculados = matriculados[0].total;
 
     const pdfBuffer = await generarPdf(datos);
-    const nombre = `informe_didactico_${datos.grupo.grado_nombre}_${datos.grupo.grupo_nombre}_${anio}.pdf`.replace(/\s+/g, '_');
+    const nombre = `informe_didactico_${datos.grado.curso_numero}_${datos.grado.grado_numero}_${anio}.pdf`.replace(/\s+/g, '_');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${nombre}"`);
     return res.send(pdfBuffer);

@@ -17,7 +17,7 @@ const uploadActividad = crearUploaderEntregaTarea();
 
 // Ítems del plan (actividades y su peso)
 router.get('/materia/:materiaId',       soloRoles('admin', 'superadmin', 'docente'), ctrl.listarItems);
-router.get('/materias-curso/:grupoId',  soloRoles('admin', 'superadmin', 'docente'), ctrl.listarMateriasDeCurso);
+router.get('/materias-grado/:gradoId',  soloRoles('admin', 'superadmin', 'docente'), ctrl.listarMateriasDeGrado);
 router.post('/',                        soloRoles('admin', 'superadmin', 'docente'), ctrl.crearItem);
 
 // Hoja de calificación. `/celda` va ANTES de `/:id`: si no, Express

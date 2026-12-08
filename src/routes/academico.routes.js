@@ -16,43 +16,40 @@ router.use(authMiddleware);
 router.get('/areas', soloRoles('admin', 'superadmin', 'docente'), ctrl.listarAreas);
 router.post('/areas', soloRoles('admin', 'superadmin'), ctrl.crearArea);
 
-// Cursos (atajo simple sobre grados+grupos, ej. "601")
-router.get('/cursos',         soloRoles('admin', 'superadmin'), ctrl.listarCursos);
-router.post('/cursos',        soloRoles('admin', 'superadmin'), ctrl.crearCursoRapido);
-router.delete('/cursos/:id',  soloRoles('admin', 'superadmin'), ctrl.eliminarGrupo);
+// Cursos
+router.get('/cursos',         soloRoles('admin'), ctrl.listarCursos);
+router.post('/cursos',        soloRoles('admin'), ctrl.crearCurso);
+router.put('/cursos/:id',     soloRoles('admin'), ctrl.actualizarCurso);
+router.delete('/cursos/:id',  soloRoles('admin'), ctrl.eliminarCurso);
 
-// Grados
-router.get('/grados',         soloRoles('admin', 'superadmin'), ctrl.listarGrados);
-router.post('/grados',        soloRoles('admin', 'superadmin'), ctrl.crearGrado);
-router.put('/grados/:id',     soloRoles('admin', 'superadmin'), ctrl.actualizarGrado);
-router.delete('/grados/:id',  soloRoles('admin', 'superadmin'), ctrl.eliminarGrado);
+// Grados (divisiones dentro de un curso)
+router.get('/grados',         soloRoles('admin'), ctrl.listarGrados);
+router.post('/cursos/:curso_id/grados', soloRoles('admin'), ctrl.crearGrado);
+router.post('/grados',        soloRoles('admin'), ctrl.crearGrado);
+router.put('/grados/:id',     soloRoles('admin'), ctrl.actualizarGrado);
+router.put('/grados/:id/director', soloRoles('admin'), ctrl.asignarDirector);
+router.patch('/grados/:id/desactivar', soloRoles('admin'), ctrl.desactivarGrado);
+router.delete('/grados/:id',  soloRoles('admin'), ctrl.eliminarGrado);
 
-// Grupos
-router.get('/grupos',         soloRoles('admin', 'superadmin'), ctrl.listarGrupos);
-router.post('/grupos',        soloRoles('admin', 'superadmin'), ctrl.crearGrupo);
-router.put('/grupos/:id',     soloRoles('admin', 'superadmin'), ctrl.actualizarGrupo);
-router.put('/grupos/:id/director', soloRoles('admin', 'superadmin'), ctrl.asignarDirector);
-router.delete('/grupos/:id',  soloRoles('admin', 'superadmin'), ctrl.eliminarGrupo);
+// Materias asignadas a un grado (catálogo de la institución + vínculo por grado)
+router.get('/grados/:id/materias', soloRoles('admin'), ctrl.listarMateriasGrado);
+router.put('/grados/:id/materias', soloRoles('admin'), ctrl.guardarMateriasGrado);
 
-// Materias asignadas a un curso (catálogo de la institución + vínculo por curso)
-router.get('/grupos/:id/materias', soloRoles('admin', 'superadmin'), ctrl.listarMateriasCurso);
-router.put('/grupos/:id/materias', soloRoles('admin', 'superadmin'), ctrl.guardarMateriasCurso);
-
-// Director de curso (rol 'docente' + grupos.director_id — se valida dentro del controller)
-router.get('/mi-grupo',                    soloRoles('docente'), ctrl.miGrupoDirector);
-router.get('/mis-cursos',                  soloRoles('docente'), ctrl.misCursosDocente);
+// Director de grado (rol 'docente' + grados.director_id — se valida dentro del controller)
+router.get('/mi-grado',                    soloRoles('docente'), ctrl.miGradoDirector);
+router.get('/mis-grados',                  soloRoles('docente'), ctrl.misGradosDocente);
 router.get('/docentes',                    soloRoles('admin', 'superadmin', 'docente'), ctrl.listarDocentesInstitucion);
-router.post('/grupos/:id/generar-codigo',  soloRoles('admin', 'superadmin', 'docente'), ctrl.generarCodigoGrupo);
-router.put('/grupos/:id/codigo-estado',    soloRoles('admin', 'superadmin', 'docente'), ctrl.cambiarEstadoCodigo);
+router.post('/grados/:id/generar-codigo',  soloRoles('admin'), ctrl.generarCodigoGrado);
+router.put('/grados/:id/codigo-estado',    soloRoles('admin'), ctrl.cambiarEstadoCodigo);
 
 // Materias (admin/superadmin siempre; el docente-director solo gestiona
-// las de su propio curso — se valida dentro del controller)
+// las de su propio grado — se valida dentro del controller)
 router.get('/materias',         soloRoles('admin', 'superadmin', 'docente'), ctrl.listarMaterias);
 router.post('/materias',        soloRoles('admin', 'superadmin', 'docente'), ctrl.crearMateria);
 router.put('/materias/:id',     soloRoles('admin', 'superadmin', 'docente'), ctrl.actualizarMateria);
 router.delete('/materias/:id',  soloRoles('admin', 'superadmin', 'docente'), ctrl.eliminarMateria);
 
-// Co-docencia (varios profesores por materia y curso).
+// Co-docencia (varios profesores por materia y grado).
 // Ronda C1: solo admin/superadmin asignan o retiran docentes de una materia;
 // el docente-director ya no gestiona a otros docentes.
 router.get('/materias/:id/docentes',              soloRoles('admin', 'superadmin', 'docente'), ctrl.listarDocentesMateria);
@@ -67,7 +64,7 @@ router.put('/periodos/:id',        soloRoles('admin', 'superadmin'), ctrl.actual
 router.put('/periodos/:id/activar',soloRoles('admin', 'superadmin'), ctrl.activarPeriodo);
 router.delete('/periodos/:id',     soloRoles('admin', 'superadmin'), ctrl.eliminarPeriodo);
 
-// Horarios (parrilla semanal por curso)
+// Horarios (parrilla semanal por grado)
 // Lectura: admin/superadmin, director o docente asignado; escritura: admin/superadmin o director.
 router.get('/horario',             soloRoles('admin', 'superadmin', 'docente'), ctrl.listarHorario);
 router.get('/horario/materias',    soloRoles('admin', 'superadmin', 'docente'), ctrl.listarMateriasHorario);

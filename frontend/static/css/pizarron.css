@@ -38,7 +38,7 @@ body {
   align-items: center;
 }
 
-/* El atributo hidden debe ganar a los display:flex de los grupos. */
+/* El atributo hidden debe ganar a los display:flex de los grados. */
 [hidden] {
   display: none !important;
 }

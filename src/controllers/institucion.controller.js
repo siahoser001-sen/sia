@@ -310,12 +310,12 @@ exports.listarInstituciones = async (req, res) => {
                ORDER BY u.created_at LIMIT 1) AS admin_nombre,
               (SELECT COUNT(*) FROM usuarios u
                WHERE u.institucion_id = i.id AND u.rol = 'docente') AS total_docentes,
-              (SELECT COUNT(*) FROM grupos g
-               JOIN grados gr ON gr.id = g.grado_id
-               WHERE gr.institucion_id = i.id) AS total_grupos,
+              (SELECT COUNT(*) FROM grados g
+               JOIN cursos gr ON gr.id = g.curso_id
+               WHERE gr.institucion_id = i.id) AS total_grados,
               (SELECT COUNT(*) FROM matriculas mt
-               JOIN grupos g ON g.id = mt.grupo_id
-               JOIN grados gr ON gr.id = g.grado_id
+               JOIN grados g ON g.id = mt.grado_id
+               JOIN cursos gr ON gr.id = g.curso_id
                WHERE gr.institucion_id = i.id AND mt.estado = 'activa') AS total_estudiantes
        FROM instituciones i
        ORDER BY i.created_at DESC`

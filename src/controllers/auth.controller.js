@@ -532,13 +532,13 @@ exports.subirFoto = async (req, res) => {
 };
 
 // ── Helper: ¿el estudiante tiene vínculo con este docente? ─────
-// Hay vínculo si el docente le dicta alguna materia en su curso
-// actual (docentes_materias) o si es el director de ese curso.
+// Hay vínculo si el docente le dicta alguna materia en su grado
+// actual (docentes_materias) o si es el director de ese grado.
 async function estudianteTieneDocente(estudianteId, docenteId) {
   const [porMateria] = await pool.query(
     `SELECT 1
      FROM matriculas mt
-     JOIN docentes_materias dm ON dm.grupo_id = mt.grupo_id
+     JOIN docentes_materias dm ON dm.grado_id = mt.grado_id
      WHERE mt.estudiante_id = ? AND mt.estado = 'activa' AND dm.docente_id = ?
      LIMIT 1`,
     [estudianteId, docenteId]
@@ -548,7 +548,7 @@ async function estudianteTieneDocente(estudianteId, docenteId) {
   const [porDirector] = await pool.query(
     `SELECT 1
      FROM matriculas mt
-     JOIN grupos g ON g.id = mt.grupo_id
+     JOIN grados g ON g.id = mt.grado_id
      WHERE mt.estudiante_id = ? AND mt.estado = 'activa' AND g.director_id = ?
      LIMIT 1`,
     [estudianteId, docenteId]

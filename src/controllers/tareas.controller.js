@@ -1,6 +1,6 @@
 ﻿// ============================================================
 //  tareas.controller.js — MySQL
-//  Asignación de tareas por materia/curso/periodo (tabla `tareas`)
+//  Asignación de tareas por materia/grado/periodo (tabla `tareas`)
 //  y entregas de los estudiantes (tabla `entregas_tareas`, con
 //  estado, calificación y feedback del docente).
 //
@@ -9,7 +9,7 @@
 //    materia (en cualquier periodo) o admin/superadmin de la
 //    institución.
 //  - Ver tareas, entregas y calificar: docente asignado a la materia
-//    en el curso de la actividad, o admin/superadmin.
+//    en el grado de la actividad, o admin/superadmin.
 //  - Un estudiante ve y entrega sus propias tareas: listar sus
 //    tareas y registrar su entrega (estado `entregada`/`tarde`
 //    según la fecha límite).
@@ -21,14 +21,14 @@ const path = require('path');
 const fs = require('fs');
 const { crearNotificacion, crearNotificacionLote } = require('../services/notificacion.service');
 const { notificarReporte } = require('../services/reporte-update.service');
-const { publicarMensajeSistema } = require('../services/chat-curso.service'); // Ronda F (F5)
+const { publicarMensajeSistema } = require('../services/chat-grado.service'); // Ronda F (F5)
 const {
-  materiaPerteneceAlGrupo,
-  docenteAsignadoEnGrupo,
-  gruposDocenteMateria,
-} = require('../utils/materias-curso.util');
+  materiaPerteneceAlGrado,
+  docenteAsignadoEnGrado,
+  gradosDocenteMateria,
+} = require('../utils/materias-grado.util');
 const {
-  archivosPorEstudianteGrupo,
+  archivosPorEstudianteGrado,
   archivosPorTarea,
   normalizarFechaHora,
   fechaLimitePasada,
@@ -43,13 +43,10 @@ const {
 
 const RAIZ_ENTREGAS = path.resolve(__dirname, '../../storage_privado/entregas-tareas');
 
-// Trae la materia + su grupo_id + institucion_id, o null si no existe.
-// OJO: las materias GENERALES (Ronda E) tienen grado_id NULL, por eso se
-// usa materias.institucion_id en vez del JOIN con grados — si no, crear
-// tareas sobre una materia general devolvía 404 "Materia no encontrada".
+// Trae la materia + institucion_id, o null si no existe.
 async function _datosMateria(materiaId) {
   const [rows] = await pool.query(
-    `SELECT m.id, m.nombre, m.grupo_id, m.institucion_id
+    `SELECT m.id, m.nombre, m.institucion_id
      FROM materias m
      WHERE m.id = ?`,
     [materiaId]
@@ -57,20 +54,20 @@ async function _datosMateria(materiaId) {
   return rows.length ? rows[0] : null;
 }
 
-// Ver y gestionar tareas exige asignación docente en el curso de la tarea.
-async function _puedeVerTareas(req, materia, grupoId = null) {
+// Ver y gestionar tareas exige asignación docente en el grado de la tarea.
+async function _puedeVerTareas(req, materia, gradoId = null) {
   if (!materia) return false;
-  if (grupoId && !(await materiaPerteneceAlGrupo(pool, materia.id, grupoId))) return false;
+  if (gradoId && !(await materiaPerteneceAlGrado(pool, materia.id, gradoId))) return false;
   if (req.usuario.rol === 'superadmin') return true;
   if (req.usuario.rol === 'admin') return materia.institucion_id === req.usuario.institucion_id;
   if (req.usuario.rol === 'docente') {
     const [director] = await pool.query(
-      `SELECT 1 FROM grupos WHERE id = ? AND director_id = ? LIMIT 1`,
-      [grupoId, req.usuario.id]
+      `SELECT 1 FROM grados WHERE id = ? AND director_id = ? LIMIT 1`,
+      [gradoId, req.usuario.id]
     );
     if (director.length) return true;
-    if (grupoId) return docenteAsignadoEnGrupo(pool, materia.id, req.usuario.id, grupoId);
-    return (await gruposDocenteMateria(pool, materia.id, req.usuario.id)).length > 0;
+    if (gradoId) return docenteAsignadoEnGrado(pool, materia.id, req.usuario.id, gradoId);
+    return (await gradosDocenteMateria(pool, materia.id, req.usuario.id)).length > 0;
   }
   return false;
 }
@@ -80,20 +77,20 @@ function _valorBooleano(valor, predeterminado) {
   return valor === true || valor === 1 || valor === '1' || valor === 'true';
 }
 
-async function _puedeGestionar(req, materia, grupoId = null) {
-  return _puedeVerTareas(req, materia, grupoId);
+async function _puedeGestionar(req, materia, gradoId = null) {
+  return _puedeVerTareas(req, materia, gradoId);
 }
 
-async function emitirActualizacionPlanMateria(io, materiaId, grupoId, datos = {}) {
-  if (!io || !materiaId || !grupoId) return;
+async function emitirActualizacionPlanMateria(io, materiaId, gradoId, datos = {}) {
+  if (!io || !materiaId || !gradoId) return;
   const [asignaciones] = await pool.query(
-    `SELECT id FROM docentes_materias WHERE materia_id = ? AND grupo_id = ?`,
-    [materiaId, grupoId]
+    `SELECT id FROM docentes_materias WHERE materia_id = ? AND grado_id = ?`,
+    [materiaId, gradoId]
   );
   for (const asignacion of asignaciones) {
     io.to(`materia:${asignacion.id}`).emit('plan-evaluacion:update', {
       materia_id: materiaId,
-      grupo_id: grupoId,
+      grado_id: gradoId,
       ...datos,
     });
   }
@@ -189,14 +186,15 @@ async function _resolverPeriodoId(periodoIdRecibido, institucionId) {
 // duplicarlas entre los controladores de tareas.
 
 // Publica automáticamente los borradores cuyo periodo ya abrió y avisa a
-// los estudiantes del curso (mismo mensaje que al asignar una tarea).
+// los estudiantes del grado (mismo mensaje que al asignar una tarea).
 async function _promoverBorradores(institucionId) {
   const hoy = hoyISO();
   const [rows] = await pool.query(
-    `SELECT t.id, t.titulo, t.grupo_id, t.fecha_entrega
+    `SELECT t.id, t.titulo, t.grado_id, t.fecha_entrega
      FROM tareas t
      JOIN materias m ON m.id = t.materia_id
-     JOIN grados gr  ON gr.id = m.grado_id
+     JOIN grados g ON g.id = t.grado_id
+     JOIN cursos gr ON gr.id = g.curso_id
      JOIN periodos_academicos p ON p.id = t.periodo_id
      WHERE t.estado = 'borrador' AND gr.institucion_id = ?
        AND ? BETWEEN p.fecha_inicio AND p.fecha_fin`,
@@ -215,8 +213,8 @@ async function _promoverBorradores(institucionId) {
 
   for (const t of rows) {
     const [dest] = await pool.query(
-      `SELECT estudiante_id AS id FROM matriculas WHERE grupo_id = ? AND estado = 'activa'`,
-      [t.grupo_id]
+      `SELECT estudiante_id AS id FROM matriculas WHERE grado_id = ? AND estado = 'activa'`,
+      [t.grado_id]
     );
     if (!dest.length) continue;
     const fechaTxt = new Date(soloFecha(t.fecha_entrega) + 'T00:00:00').toLocaleDateString('es-CO');
@@ -236,25 +234,32 @@ async function _promoverBorradores(institucionId) {
 // ────────────────────────────────────────────────────────────
 exports.listarPorMateria = async (req, res) => {
   const { materiaId } = req.params;
-  let grupoId = req.query.grupo_id || null;
+  let gradoId = req.query.grado_id || null;
   try {
     const materia = await _materiaDeLaInstitucion(req, materiaId);
     if (!materia) return res.status(404).json({ ok: false, mensaje: 'Materia no encontrada.' });
-    grupoId = grupoId || materia.grupo_id || null;
-    if (!grupoId && req.usuario.rol === 'docente') {
-      const grupos = await gruposDocenteMateria(pool, materia.id, req.usuario.id);
-      if (grupos.length > 1) {
-        return res.status(400).json({ ok: false, mensaje: 'Indica el curso para consultar las tareas de esta materia.' });
+    if (!gradoId) {
+      const grados = req.usuario.rol === 'docente'
+        ? await gradosDocenteMateria(pool, materia.id, req.usuario.id)
+        : (await pool.query(
+          `SELECT mg.grado_id FROM materias_grado mg
+           JOIN grados g ON g.id = mg.grado_id
+           JOIN cursos c ON c.id = g.curso_id
+           WHERE mg.materia_id = ? AND c.institucion_id = ?`,
+          [materia.id, materia.institucion_id]
+        ))[0].map(row => row.grado_id);
+      if (grados.length > 1) {
+        return res.status(400).json({ ok: false, mensaje: 'Indica el grado para consultar las tareas de esta materia.' });
       }
-      grupoId = grupos[0] || null;
+      gradoId = grados[0] || null;
     }
-    if (!grupoId) {
-      return res.status(400).json({ ok: false, mensaje: 'Indica el curso de la materia.' });
+    if (!gradoId) {
+      return res.status(400).json({ ok: false, mensaje: 'Indica el grado de la materia.' });
     }
-    if (!(await materiaPerteneceAlGrupo(pool, materia.id, grupoId))) {
-      return res.status(404).json({ ok: false, mensaje: 'La materia no pertenece a ese curso.' });
+    if (!(await materiaPerteneceAlGrado(pool, materia.id, gradoId))) {
+      return res.status(404).json({ ok: false, mensaje: 'La materia no pertenece a ese grado.' });
     }
-    if (!(await _puedeVerTareas(req, materia, grupoId))) {
+    if (!(await _puedeVerTareas(req, materia, gradoId))) {
       return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para ver las tareas de esta materia.' });
     }
     await _promoverBorradores(materia.institucion_id);
@@ -269,17 +274,17 @@ exports.listarPorMateria = async (req, res) => {
               t.valor_max, t.estado, t.permitir_tardias, t.recibir_entregas,
               t.archivo_id, a.nombre_original AS archivo_nombre,
               pi.peso_pct,
-              (SELECT COUNT(*) FROM entregas_tareas e WHERE e.tarea_id = t.id AND e.grupo_id = ? AND e.materia_id = ? AND e.estado <> 'pendiente') AS con_entrega,
-              (SELECT COUNT(*) FROM entregas_tareas e WHERE e.tarea_id = t.id AND e.grupo_id = ? AND e.materia_id = ?) AS total_entregas
+              (SELECT COUNT(*) FROM entregas_tareas e WHERE e.tarea_id = t.id AND e.grado_id = ? AND e.materia_id = ? AND e.estado <> 'pendiente') AS con_entrega,
+              (SELECT COUNT(*) FROM entregas_tareas e WHERE e.tarea_id = t.id AND e.grado_id = ? AND e.materia_id = ?) AS total_entregas
        FROM tareas t
        LEFT JOIN archivos a ON a.id = t.archivo_id
        LEFT JOIN plan_evaluacion_items pi ON pi.id = t.plan_item_id
-       WHERE t.materia_id = ? AND t.periodo_id = ? AND t.grupo_id = ?
+       WHERE t.materia_id = ? AND t.periodo_id = ? AND t.grado_id = ?
        ORDER BY t.fecha_entrega ASC, t.created_at ASC`,
-      [grupoId, materiaId, grupoId, materiaId, materiaId, periodoId, grupoId]
+      [gradoId, materiaId, gradoId, materiaId, materiaId, periodoId, gradoId]
     );
 
-    return res.json({ ok: true, periodo_id: periodoId, grupo_id: grupoId, tareas });
+    return res.json({ ok: true, periodo_id: periodoId, grado_id: gradoId, tareas });
   } catch (err) {
     console.error('listarPorMateria tareas:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
@@ -295,7 +300,7 @@ exports.crear = async (req, res) => {
     materia_id, titulo, descripcion, fecha_entrega, valor_max,
     plan_item_id, permitir_tardias, recibir_entregas,
   } = req.body;
-  const grupo_body = req.body.grupo_id || null;
+  const grado_body = req.body.grado_id || null;
   let { periodo_id } = req.body;
   if (!materia_id || !titulo || !fecha_entrega || !plan_item_id) {
     await limpiarArchivosTemporales(req.file);
@@ -322,40 +327,40 @@ exports.crear = async (req, res) => {
       return res.status(409).json({ ok: false, mensaje: 'No hay ningún periodo académico activo ni creado. Pide al administrador que cree uno.' });
     }
 
-    // Grupo de la actividad. Las materias GENERALES (Ronda E) tienen
-    // materias.grupo_id NULL: el grupo se resuelve por la asignación
-    // docente↔materia↔curso (docentes_materias.grupo_id).
-    let grupoId = grupo_body || materia.grupo_id || null;
-    if (materia.grupo_id && grupo_body && materia.grupo_id !== grupo_body) {
-      return res.status(400).json({ ok: false, mensaje: 'Esa materia pertenece a otro curso.' });
-    }
-    if (!grupoId) {
-      const grupos = req.usuario.rol === 'docente'
-        ? await gruposDocenteMateria(pool, materia_id, req.usuario.id)
-        : [];
-      if (grupos.length === 1) {
-        grupoId = grupos[0];
-      } else if (grupos.length > 1) {
+    let gradoId = grado_body || null;
+    if (!gradoId) {
+      const grados = req.usuario.rol === 'docente'
+        ? await gradosDocenteMateria(pool, materia_id, req.usuario.id)
+        : (await pool.query(
+          `SELECT mg.grado_id FROM materias_grado mg
+           JOIN grados g ON g.id = mg.grado_id
+           JOIN cursos c ON c.id = g.curso_id
+           WHERE mg.materia_id = ? AND c.institucion_id = ?`,
+          [materia_id, materia.institucion_id]
+        ))[0].map(row => row.grado_id);
+      if (grados.length === 1) {
+        gradoId = grados[0];
+      } else if (grados.length > 1) {
         return res.status(400).json({
           ok: false,
-          mensaje: 'Esta materia se dicta en varios cursos. Indica a qué curso pertenece la actividad.',
+          mensaje: 'Esta materia se dicta en varios grados. Indica a qué grado pertenece la actividad.',
         });
       } else {
-        return res.status(400).json({ ok: false, mensaje: 'No dictas esta materia en ningún curso.' });
+        return res.status(400).json({ ok: false, mensaje: 'No dictas esta materia en ningún grado.' });
       }
     }
-    if (!(await _puedeGestionar(req, materia, grupoId))) {
+    if (!(await _puedeGestionar(req, materia, gradoId))) {
       return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para asignar tareas en esta materia.' });
     }
 
     let planItem = null;
     if (plan_item_id) {
       const [items] = await pool.query(
-        `SELECT id, materia_id, periodo_id, grupo_id, nombre, peso_pct FROM plan_evaluacion_items WHERE id = ? LIMIT 1`,
+        `SELECT id, materia_id, periodo_id, grado_id, nombre, peso_pct FROM plan_evaluacion_items WHERE id = ? LIMIT 1`,
         [plan_item_id]
       );
       if (!items.length || items[0].materia_id !== materia_id || items[0].periodo_id !== periodo_id
-        || (items[0].grupo_id && items[0].grupo_id !== grupoId)) {
+        || (items[0].grado_id && items[0].grado_id !== gradoId)) {
         return res.status(400).json({ ok: false, mensaje: 'La actividad no pertenece a esta materia y periodo.' });
       }
       planItem = items[0];
@@ -385,11 +390,11 @@ exports.crear = async (req, res) => {
     await conn.beginTransaction();
     await conn.query(
       `INSERT INTO tareas
-         (id, docente_id, materia_id, grupo_id, periodo_id, plan_item_id, titulo, descripcion,
+         (id, docente_id, materia_id, grado_id, periodo_id, plan_item_id, titulo, descripcion,
           valor_max, fecha_entrega, estado, permitir_tardias, recibir_entregas)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        id, req.usuario.id, materia_id, grupoId, periodo_id, plan_item_id || null,
+        id, req.usuario.id, materia_id, gradoId, periodo_id, plan_item_id || null,
         tituloActividad, descripcion || null,
         valor_max != null ? Number(valor_max) : 10.0,
         fechaEntrega, estado,
@@ -402,12 +407,12 @@ exports.crear = async (req, res) => {
       await conn.query(
         `INSERT INTO archivos
            (id, subido_por, tipo, nombre_original, nombre_storage, ruta_storage,
-            mime_type, tamanio_bytes, es_publico, ref_grupo_id, descripcion)
+            mime_type, tamanio_bytes, es_publico, ref_grado_id, descripcion)
          VALUES (?, ?, 'tarea_entregada', ?, ?, ?, ?, ?, FALSE, ?, ?)`,
         [
           archivoId, req.usuario.id, req.file.originalname, req.file.filename,
           path.relative(path.join(__dirname, '../..'), req.file.path),
-          req.file.mimetype, req.file.size, grupoId,
+          req.file.mimetype, req.file.size, gradoId,
           `Material de la actividad "${tituloActividad}"`,
         ]
       );
@@ -415,15 +420,15 @@ exports.crear = async (req, res) => {
     }
     await conn.commit();
     archivoGuardado = Boolean(req.file);
-    await emitirActualizacionPlanMateria(req.app.get('io'), materia_id, grupoId, { tarea_id: id });
+    await emitirActualizacionPlanMateria(req.app.get('io'), materia_id, gradoId, { tarea_id: id });
 
     // Solo se avisa (y se muestra al estudiante) si la tarea nace publicada.
     if (abierta) {
       const [destinatarios] = await pool.query(
         `SELECT estudiante_id AS id
          FROM matriculas
-         WHERE grupo_id = ? AND estado = 'activa'`,
-        [grupoId]
+         WHERE grado_id = ? AND estado = 'activa'`,
+        [gradoId]
       );
       const [instRows] = await pool.query(
         `SELECT nombre FROM instituciones WHERE id = ? LIMIT 1`,
@@ -444,9 +449,9 @@ exports.crear = async (req, res) => {
       const io = req.app.get('io');
       if (io) for (const est of destinatarios) io.to(`usuario:${est.id}`).emit('tareas:update', { tarea_id: id });
 
-      // Chat del curso (Ronda F, F5): el sistema avisa de la actividad creada.
-      if (grupoId) {
-        await publicarMensajeSistema(grupoId, {
+      // Chat del grado (Ronda F, F5): el sistema avisa de la actividad creada.
+      if (gradoId) {
+        await publicarMensajeSistema(gradoId, {
           evento: 'actividad_creada',
           texto: `📋 Nueva actividad de ${materia.nombre}: "${tituloActividad}". Fecha de entrega: ${fechaEntregaTxt}.`,
         });
@@ -488,7 +493,7 @@ exports.actualizar = async (req, res) => {
     const tarea = tarRows[0];
 
     const materia = await _materiaDeLaInstitucion(req, tarea.materia_id);
-    if (!materia || !(await _puedeGestionar(req, materia, tarea.grupo_id))) {
+    if (!materia || !(await _puedeGestionar(req, materia, tarea.grado_id))) {
       return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para editar esta tarea.' });
     }
 
@@ -519,7 +524,7 @@ exports.actualizar = async (req, res) => {
         id,
       ]
     );
-    await emitirActualizacionPlanMateria(req.app.get('io'), materia.id, tarea.grupo_id, { tarea_id: id });
+    await emitirActualizacionPlanMateria(req.app.get('io'), materia.id, tarea.grado_id, { tarea_id: id });
     return res.json({ ok: true, mensaje: 'Tarea actualizada.' });
   } catch (err) {
     console.error('actualizar tareas:', err.message);
@@ -538,7 +543,7 @@ exports.eliminar = async (req, res) => {
     const tarea = tarRows[0];
 
     const materia = await _materiaDeLaInstitucion(req, tarea.materia_id);
-    if (!materia || !(await _puedeGestionar(req, materia, tarea.grupo_id))) {
+    if (!materia || !(await _puedeGestionar(req, materia, tarea.grado_id))) {
       return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para eliminar esta tarea.' });
     }
 
@@ -563,7 +568,7 @@ exports.eliminar = async (req, res) => {
 // ────────────────────────────────────────────────────────────
 //  PUT /api/tareas/:id/publicar
 //  Publica manualmente un borrador (antes de que abra el periodo)
-//  y avisa a los estudiantes del curso.
+//  y avisa a los estudiantes del grado.
 // ────────────────────────────────────────────────────────────
 exports.publicar = async (req, res) => {
   const { id } = req.params;
@@ -573,7 +578,7 @@ exports.publicar = async (req, res) => {
     const tarea = tarRows[0];
 
     const materia = await _materiaDeLaInstitucion(req, tarea.materia_id);
-    if (!materia || !(await _puedeGestionar(req, materia, tarea.grupo_id))) {
+    if (!materia || !(await _puedeGestionar(req, materia, tarea.grado_id))) {
       return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para publicar esta tarea.' });
     }
 
@@ -583,11 +588,11 @@ exports.publicar = async (req, res) => {
 
     await pool.query(`UPDATE tareas SET estado = 'publicada' WHERE id = ?`, [id]);
     const io = req.app.get('io');
-    await emitirActualizacionPlanMateria(io, tarea.materia_id, tarea.grupo_id, { tarea_id: id });
+    await emitirActualizacionPlanMateria(io, tarea.materia_id, tarea.grado_id, { tarea_id: id });
 
     const [destinatarios] = await pool.query(
-      `SELECT estudiante_id AS id FROM matriculas WHERE grupo_id = ? AND estado = 'activa'`,
-      [tarea.grupo_id]
+      `SELECT estudiante_id AS id FROM matriculas WHERE grado_id = ? AND estado = 'activa'`,
+      [tarea.grado_id]
     );
     const [instRows] = await pool.query(
       `SELECT nombre FROM instituciones WHERE id = ? LIMIT 1`,
@@ -606,9 +611,9 @@ exports.publicar = async (req, res) => {
 
     if (io) for (const est of destinatarios) io.to(`usuario:${est.id}`).emit('tareas:update', { tarea_id: id });
 
-    // Chat del curso (Ronda F, F5): el sistema avisa que la actividad se publicó.
-    if (tarea.grupo_id) {
-      await publicarMensajeSistema(tarea.grupo_id, {
+    // Chat del grado (Ronda F, F5): el sistema avisa que la actividad se publicó.
+    if (tarea.grado_id) {
+      await publicarMensajeSistema(tarea.grado_id, {
         evento: 'actividad_creada',
         texto: `📋 Actividad publicada de ${materia.nombre}: "${tarea.titulo}". Fecha de entrega: ${fechaEntregaTxt}.`,
       });
@@ -623,41 +628,41 @@ exports.publicar = async (req, res) => {
 
 // ────────────────────────────────────────────────────────────
 //  GET /api/tareas/estudiante?materia=<id>
-//  Tareas de las materias del grupo del estudiante, con su entrega
-//  (estado propio, nota, feedback y archivos subidos). El grupo
+//  Tareas de las materias del grado del estudiante, con su entrega
+//  (estado propio, nota, feedback y archivos subidos). El grado
 //  activo del estudiante se resuelve igual que en resumen.controller.js.
 // ────────────────────────────────────────────────────────────
 exports.listarPorEstudiante = async (req, res) => {
   const estudianteId = req.usuario.id;
   const materiaFiltro = req.query.materia || null;
-  const grupoFiltro = req.query.grupo_id || null;
+  const gradoFiltro = req.query.grado_id || null;
   try {
     const [matriculas] = await pool.query(
-      `SELECT grupo_id FROM matriculas WHERE estudiante_id = ? AND estado = 'activa'`,
+      `SELECT grado_id FROM matriculas WHERE estudiante_id = ? AND estado = 'activa'`,
       [estudianteId]
     );
     if (!matriculas.length) return res.json({ ok: true, tareas: [] });
 
-    let grupoId = grupoFiltro || (matriculas.length === 1 ? matriculas[0].grupo_id : null);
-    if (!grupoId) {
-      return res.status(400).json({ ok: false, mensaje: 'Indica el curso que deseas consultar.' });
+    let gradoId = gradoFiltro || (matriculas.length === 1 ? matriculas[0].grado_id : null);
+    if (!gradoId) {
+      return res.status(400).json({ ok: false, mensaje: 'Indica el grado que deseas consultar.' });
     }
-    if (!matriculas.some(m => m.grupo_id === grupoId)) {
-      return res.status(403).json({ ok: false, mensaje: 'No estás matriculado activo en ese curso.' });
+    if (!matriculas.some(m => m.grado_id === gradoId)) {
+      return res.status(403).json({ ok: false, mensaje: 'No estás matriculado activo en ese grado.' });
     }
-    if (materiaFiltro && !(await materiaPerteneceAlGrupo(pool, materiaFiltro, grupoId))) {
-      return res.status(404).json({ ok: false, mensaje: 'La materia no pertenece a ese curso.' });
+    if (materiaFiltro && !(await materiaPerteneceAlGrado(pool, materiaFiltro, gradoId))) {
+      return res.status(404).json({ ok: false, mensaje: 'La materia no pertenece a ese grado.' });
     }
 
     await _promoverBorradores(req.usuario.institucion_id);
 
     const filtroMateria = materiaFiltro ? 'AND t.materia_id = ?' : '';
     const params = materiaFiltro
-      ? [estudianteId, grupoId, materiaFiltro]
-      : [estudianteId, grupoId];
+      ? [estudianteId, gradoId, materiaFiltro]
+      : [estudianteId, gradoId];
 
     const [tareas] = await pool.query(
-      `SELECT t.id, t.materia_id, t.grupo_id, m.nombre AS materia, t.titulo, t.descripcion,
+      `SELECT t.id, t.materia_id, t.grado_id, m.nombre AS materia, t.titulo, t.descripcion,
               t.fecha_asig,
               DATE_FORMAT(t.fecha_entrega, '%Y-%m-%d %H:%i:%s') AS fecha_entrega,
               DATE_FORMAT(t.fecha_entrega, '%Y-%m-%d %H:%i:%s') AS fecha_limite,
@@ -678,13 +683,13 @@ exports.listarPorEstudiante = async (req, res) => {
        JOIN materias m ON m.id = t.materia_id
        LEFT JOIN plan_evaluacion_items pi ON pi.id = t.plan_item_id
        LEFT JOIN archivos a ON a.id = t.archivo_id
-       LEFT JOIN entregas_tareas e ON e.tarea_id = t.id AND e.estudiante_id = ? AND e.grupo_id = t.grupo_id AND e.materia_id = t.materia_id
-       WHERE t.grupo_id = ? AND t.estado = 'publicada' ${filtroMateria}
+       LEFT JOIN entregas_tareas e ON e.tarea_id = t.id AND e.estudiante_id = ? AND e.grado_id = t.grado_id AND e.materia_id = t.materia_id
+       WHERE t.grado_id = ? AND t.estado = 'publicada' ${filtroMateria}
        ORDER BY t.fecha_entrega ASC, t.created_at ASC`,
       params
     );
 
-    const archivosPorTareaMap = await archivosPorEstudianteGrupo(estudianteId, grupoId);
+    const archivosPorTareaMap = await archivosPorEstudianteGrado(estudianteId, gradoId);
     for (const tarea of tareas) {
       tarea.archivos = archivosPorTareaMap[tarea.id] || [];
       tarea.material = tarea.material_id
@@ -704,7 +709,7 @@ exports.listarPorEstudiante = async (req, res) => {
       delete tarea.material_creado;
     }
 
-    return res.json({ ok: true, grupo_id: grupoId, tareas });
+    return res.json({ ok: true, grado_id: gradoId, tareas });
   } catch (err) {
     console.error('listarPorEstudiante tareas:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
@@ -714,13 +719,13 @@ exports.listarPorEstudiante = async (req, res) => {
 // GET /api/tareas/:id/archivo[?vista=1]
 // Material que subió el docente a la actividad. Sin `vista` se
 // descarga; con `vista=1` se abre en el navegador. Lo puede ver el
-// estudiante matriculado activo en el curso de esa materia, el
+// estudiante matriculado activo en el grado de esa materia, el
 // docente asignado/director y admin/superadmin de la institución.
 exports.descargarArchivoActividad = async (req, res) => {
   const { id } = req.params;
   try {
     const [rows] = await pool.query(
-      `SELECT t.materia_id, t.grupo_id, t.estado, ar.nombre_original, ar.ruta_storage, ar.mime_type
+      `SELECT t.materia_id, t.grado_id, t.estado, ar.nombre_original, ar.ruta_storage, ar.mime_type
        FROM tareas t
        JOIN archivos ar ON ar.id = t.archivo_id
        WHERE t.id = ? LIMIT 1`,
@@ -732,10 +737,10 @@ exports.descargarArchivoActividad = async (req, res) => {
       if (tarea.estado !== 'publicada') {
         return res.status(404).json({ ok: false, mensaje: 'Archivo de actividad no encontrado.' });
       }
-      if (!(await estudianteMatriculado(req.usuario.id, tarea.grupo_id))) {
+      if (!(await estudianteMatriculado(req.usuario.id, tarea.grado_id))) {
         return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para ver este archivo.' });
       }
-    } else if (!(await puedeVerEntregas(req.usuario, { materia_id: tarea.materia_id, grupo_id: tarea.grupo_id }))) {
+    } else if (!(await puedeVerEntregas(req.usuario, { materia_id: tarea.materia_id, grado_id: tarea.grado_id }))) {
       return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para ver este archivo.' });
     }
 
@@ -786,11 +791,11 @@ exports.entregar = async (req, res) => {
     const tarea = tarRows[0];
 
     const [matriculas] = await pool.query(
-      `SELECT 1 FROM matriculas WHERE estudiante_id = ? AND grupo_id = ? AND estado = 'activa'`,
-      [req.usuario.id, tarea.grupo_id]
+      `SELECT 1 FROM matriculas WHERE estudiante_id = ? AND grado_id = ? AND estado = 'activa'`,
+      [req.usuario.id, tarea.grado_id]
     );
     if (!matriculas.length) {
-      return res.status(403).json({ ok: false, mensaje: 'No estás matriculado activo en el curso de esta tarea.' });
+      return res.status(403).json({ ok: false, mensaje: 'No estás matriculado activo en el grado de esta tarea.' });
     }
 
     // D6: no se entrega si la tarea aún no está publicada o si el periodo cerró.
@@ -825,17 +830,17 @@ exports.entregar = async (req, res) => {
     const estado = tardia ? 'tarde' : 'entregada';
 
     await pool.query(
-      `INSERT INTO entregas_tareas (id, tarea_id, grupo_id, materia_id, estudiante_id, comentario, estado, entrega_tarde, fecha_entrega)
+      `INSERT INTO entregas_tareas (id, tarea_id, grado_id, materia_id, estudiante_id, comentario, estado, entrega_tarde, fecha_entrega)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE comentario = VALUES(comentario),
-         grupo_id = VALUES(grupo_id),
+         grado_id = VALUES(grado_id),
          materia_id = VALUES(materia_id),
          entrega_tarde = IF(estado = 'calificada', entrega_tarde, VALUES(entrega_tarde)),
          estado = IF(estado = 'calificada', estado, VALUES(estado)),
          fecha_entrega = VALUES(fecha_entrega)`,
-      [randomUUID(), id, tarea.grupo_id, tarea.materia_id, req.usuario.id, comentario || null, estado, tardia, ahora]
+      [randomUUID(), id, tarea.grado_id, tarea.materia_id, req.usuario.id, comentario || null, estado, tardia, ahora]
     );
-    await emitirActualizacionPlanMateria(req.app.get('io'), tarea.materia_id, tarea.grupo_id, { tarea_id: id });
+    await emitirActualizacionPlanMateria(req.app.get('io'), tarea.materia_id, tarea.grado_id, { tarea_id: id });
 
     return res.json({ ok: true, mensaje: 'Tarea entregada.', estado, entrega_tarde: tardia });
   } catch (err) {
@@ -846,7 +851,7 @@ exports.entregar = async (req, res) => {
 
 // ────────────────────────────────────────────────────────────
 //  GET /api/tareas/:id/entregas
-//  Entregas de una tarea + lista de estudiantes del curso (para el
+//  Entregas de una tarea + lista de estudiantes del grado (para el
 //  docente ver quién no ha entregado). Acceso: ver tareas.
 // ────────────────────────────────────────────────────────────
 exports.listarEntregas = async (req, res) => {
@@ -857,24 +862,24 @@ exports.listarEntregas = async (req, res) => {
     const tarea = tarRows[0];
 
     const materia = await _materiaDeLaInstitucion(req, tarea.materia_id);
-    if (!materia || !(await _puedeVerTareas(req, materia, tarea.grupo_id))) {
+    if (!materia || !(await _puedeVerTareas(req, materia, tarea.grado_id))) {
       return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para ver las entregas de esta tarea.' });
     }
 
     const [estudiantes] = await pool.query(
       `SELECT u.id, u.nombres, u.apellidos
        FROM matriculas mt JOIN usuarios u ON u.id = mt.estudiante_id
-       WHERE mt.grupo_id = ? AND mt.estado = 'activa'
+       WHERE mt.grado_id = ? AND mt.estado = 'activa'
        ORDER BY u.apellidos, u.nombres`,
-      [tarea.grupo_id]
+      [tarea.grado_id]
     );
 
     const [entregas] = await pool.query(
       `SELECT e.estudiante_id, e.estado, e.entrega_tarde,
               e.calificacion, e.feedback_doc, e.comentario, e.fecha_entrega
        FROM entregas_tareas e
-       WHERE e.tarea_id = ? AND e.grupo_id = ? AND e.materia_id = ?`,
-      [id, tarea.grupo_id, tarea.materia_id]
+       WHERE e.tarea_id = ? AND e.grado_id = ? AND e.materia_id = ?`,
+      [id, tarea.grado_id, tarea.materia_id]
     );
     const mapa = {};
     for (const en of entregas) mapa[en.estudiante_id] = en;
@@ -918,7 +923,7 @@ exports.calificarEntrega = async (req, res) => {
     const tarea = tarRows[0];
 
     const materia = await _materiaDeLaInstitucion(req, tarea.materia_id);
-    if (!materia || !(await _puedeGestionar(req, materia, tarea.grupo_id))) {
+    if (!materia || !(await _puedeGestionar(req, materia, tarea.grado_id))) {
       return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para calificar esta tarea.' });
     }
     if (!estudiante_id) {
@@ -935,10 +940,12 @@ exports.calificarEntrega = async (req, res) => {
     conn = await pool.getConnection();
     await conn.beginTransaction();
     await conn.query(
-      `INSERT INTO entregas_tareas (id, tarea_id, estudiante_id, estado, entrega_tarde, calificacion, feedback_doc, fecha_entrega)
-       VALUES (?, ?, ?, 'calificada', FALSE, ?, ?, NULL)
-       ON DUPLICATE KEY UPDATE estado = 'calificada', calificacion = COALESCE(?, calificacion), feedback_doc = ?`,      [
-        randomUUID(), id, tarea.grupo_id, tarea.materia_id, estudiante_id,
+      `INSERT INTO entregas_tareas
+         (id, tarea_id, grado_id, materia_id, estudiante_id, estado, entrega_tarde, calificacion, feedback_doc, fecha_entrega)
+       VALUES (?, ?, ?, ?, ?, 'calificada', FALSE, ?, ?, NULL)
+       ON DUPLICATE KEY UPDATE estado = 'calificada', calificacion = COALESCE(?, calificacion), feedback_doc = ?`,
+      [
+        randomUUID(), id, tarea.grado_id, tarea.materia_id, estudiante_id,
         calificacion !== null && calificacion !== undefined ? Number(calificacion) : null,
         feedback_doc || null,
         calificacion !== null && calificacion !== undefined ? Number(calificacion) : null,
@@ -955,13 +962,13 @@ exports.calificarEntrega = async (req, res) => {
       if (item && item.peso_pct !== null) {
         await conn.query(
           `INSERT INTO notas
-             (id, estudiante_id, materia_id, grupo_id, periodo_id, docente_id, tipo_nota, descripcion,
+             (id, estudiante_id, materia_id, grado_id, periodo_id, docente_id, tipo_nota, descripcion,
               valor, valor_max, peso_pct, plan_item_id)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON DUPLICATE KEY UPDATE valor = VALUES(valor), valor_max = VALUES(valor_max),
-             grupo_id = VALUES(grupo_id), docente_id = VALUES(docente_id), peso_pct = VALUES(peso_pct)`,
+             grado_id = VALUES(grado_id), docente_id = VALUES(docente_id), peso_pct = VALUES(peso_pct)`,
           [
-            randomUUID(), estudiante_id, tarea.materia_id, tarea.grupo_id, tarea.periodo_id,
+            randomUUID(), estudiante_id, tarea.materia_id, tarea.grado_id, tarea.periodo_id,
             tarea.docente_id, item.nombre.slice(0, 60), tarea.titulo,
             Number(calificacion), Number(tarea.valor_max), Number(item.peso_pct), tarea.plan_item_id,
           ]
@@ -986,7 +993,7 @@ exports.calificarEntrega = async (req, res) => {
     // La tarjeta "Mis tareas" del estudiante se refresca en vivo (punto 4).
     const io = req.app.get('io');
     if (io) io.to(`usuario:${estudiante_id}`).emit('tareas:update', { tarea_id: id });
-    await emitirActualizacionPlanMateria(io, tarea.materia_id, tarea.grupo_id, { tarea_id: id });
+    await emitirActualizacionPlanMateria(io, tarea.materia_id, tarea.grado_id, { tarea_id: id });
 
     // La calificación de una entrega también aparece en el reporte.
     await notificarReporte(io, estudiante_id, { motivo: 'entrega', ref_id: id });

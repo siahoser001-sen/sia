@@ -36,7 +36,6 @@
   html[data-ui-motion="1"] *,html[data-ui-motion="1"] *::before,html[data-ui-motion="1"] *::after{animation:none !important;transition:none !important}
   html[data-ui-density="1"] .main{padding-top:0.6rem;gap:0.7rem}
   html[data-ui-density="1"] .topbar{padding-top:0.5rem;padding-bottom:0.5rem}
-  html[data-ui-density="1"] .sidebar{padding-top:0.8rem;padding-bottom:0.8rem}
   html[data-ui-density="1"] th,html[data-ui-density="1"] td{padding-top:0.2rem !important;padding-bottom:0.2rem !important}
   html[data-ui-density="1"] .modal{padding:1.25rem !important}
   html[data-ui-density="1"] .card-header{margin-bottom:0.5rem}
@@ -52,7 +51,7 @@
   html[data-ui-radius="0"]{--r-sm:3px;--r-md:6px;--r-lg:10px;--r-xl:14px}
   html[data-ui-radius="2"]{--r-sm:10px;--r-md:18px;--r-lg:26px;--r-xl:36px}
   </style>
-  <style>html.shell .sidebar{display:none}html.shell .topbar{display:flex;background:transparent;border:0;box-shadow:none;padding:0 0 0.6rem;justify-content:flex-end;align-items:center}html.shell .topbar>:first-child{display:none}html.shell .main{margin-left:0;padding:1rem;min-height:100vh}html.shell .btn[title="Ajustes y personalización"]{display:none}html.shell #btnFondo{display:none}html.shell .btn[title="Notificaciones"]{display:none}html.shell .btn[onclick="cerrarSesion()"]{display:none}html.shell .sia-fondo{display:none}</style>
+  <style>html.shell .topbar{display:flex;background:transparent;border:0;box-shadow:none;padding:0 0 0.6rem;justify-content:flex-end;align-items:center}html.shell .topbar>:first-child{display:none}html.shell .main{margin-left:0;padding:1rem;min-height:100vh}html.shell .btn[title="Ajustes y personalización"]{display:none}html.shell #btnFondo{display:none}html.shell .btn[title="Notificaciones"]{display:none}html.shell .btn[onclick="cerrarSesion()"]{display:none}html.shell .sia-fondo{display:none}</style>
   <script>if(/[?&]shell=1/.test(location.search))document.documentElement.className+=' shell';</script>
 <style>
   /* SIA · Ajustes y personalización (overlay en todas las páginas) */
@@ -392,76 +391,6 @@ var miniFondos = '';
       );
     }
 
-    .sidebar {
-      position: fixed; top: 0; left: 0; bottom: 0;
-      width: 230px; z-index: 100;
-      display: flex; flex-direction: column;
-      padding: 1.5rem 1rem;
-      background: var(--sidebar-bg);
-      backdrop-filter: var(--blur-strong);
-      -webkit-backdrop-filter: var(--blur-strong);
-      border-right: 1px solid var(--glass-border);
-    }
-
-    .sidebar-logo { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.5rem 0; margin-bottom: 0.6rem; }
-    .sidebar-logo img { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 0 8px rgba(147,197,253,0.5)); }
-    .logo-fallback {
-      width: 38px; height: 38px; border-radius: 10px;
-      background: linear-gradient(135deg,var(--blue),var(--purple));
-      display: flex; align-items: center; justify-content: center;
-      font-family: var(--font-d); font-weight: 800; font-size: 17px; color: white;
-    }
-    .logo-txt { line-height: 1; }
-    .logo-txt .sigla {
-      font-family: var(--font-d); font-size: 1.5rem; font-weight: 800;
-      background: linear-gradient(135deg, var(--blue-light), #C4B5FD);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-      background-clip: text; letter-spacing: -0.5px;
-    }
-    .logo-txt .rol { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.10em; text-transform: uppercase; color: var(--text-3); margin-top: 1px; }
-    .sidebar-inst {
-      font-size: 0.72rem; font-weight: 700; color: var(--blue-light);
-      padding: 0 0.6rem; margin-bottom: 1.4rem;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-
-    .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-    .nav-section { font-size: 0.60rem; font-weight: 700; letter-spacing: 0.10em; text-transform: uppercase; color: var(--text-3); padding: 1rem 0.6rem 0.4rem; }
-    .nav-item {
-      display: flex; align-items: center; gap: 0.65rem;
-      padding: 0.6rem 0.75rem; border-radius: var(--r-md);
-      font-size: 0.84rem; font-weight: 500; color: var(--text-2);
-      cursor: pointer; text-decoration: none;
-      transition: background 150ms, color 150ms;
-      position: relative; white-space: nowrap; overflow: hidden;
-    }
-    .nav-item:hover { background: var(--glass-bg); color: var(--text-1); }
-    .nav-item.activo { background: rgba(59,130,246,0.22); color: var(--blue-light); border: 1px solid rgba(59,130,246,0.30); }
-    .nav-item.activo::before {
-      content: ''; position: absolute; left: -16px; top: 50%; transform: translateY(-50%);
-      width: 3px; height: 55%; background: var(--blue); border-radius: 0 2px 2px 0;
-    }
-
-    .sidebar-profile {
-      margin-top: auto; border-top: 1px solid var(--glass-border); padding-top: 1rem;
-      display: flex; align-items: center; gap: 0.65rem;
-      padding: 0.75rem 0.5rem; border-radius: var(--r-md); cursor: pointer;
-      transition: background 150ms;
-    }
-    .sidebar-profile:hover { background: var(--glass-bg); }
-    .avatar-sm {
-      width: 34px; height: 34px; border-radius: var(--r-full);
-      border: 2px solid var(--glass-border);
-      background: rgba(59,130,246,0.25);
-      display: flex; align-items: center; justify-content: center;
-      font-family: var(--font-d); font-weight: 700; font-size: 13px;
-      color: var(--blue-light); flex-shrink: 0; overflow: hidden;
-    }
-    .avatar-sm img { width: 100%; height: 100%; object-fit: cover; }
-    .profile-info { overflow: hidden; }
-    .profile-name { font-size: 0.82rem; font-weight: 600; color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .profile-role { font-size: 0.68rem; color: var(--text-3); margin-top: 1px; }
-
     .main { position: relative; z-index: 1; margin-left: 230px; min-height: 100vh; padding: 1.75rem 2rem; display: flex; flex-direction: column; gap: 1.25rem; }
 
     /* Las tarjetas del dashboard van dentro de #vistaLocal (un bloque normal),
@@ -503,7 +432,8 @@ var miniFondos = '';
     .notif-card[data-notificacion-id] { cursor: pointer; }
     .notif-card[data-notificacion-id]:hover,.notif-card[data-notificacion-id]:focus-visible { border-color: var(--blue-light); outline: 2px solid rgba(147,197,253,0.35); outline-offset: 2px; }
     .notif-card[aria-disabled="true"] { cursor: progress; opacity: 0.75; }
-    .notif-icono { font-size: 1.25rem; flex-shrink: 0; margin-top: 1px; }
+    .notif-icono { flex-shrink: 0; margin-top: 1px; }
+    .notif-icono svg { width: 1.25rem; height: 1.25rem; }
     .notif-titulo { font-size: 0.86rem; font-weight: 700; color: var(--text-1); margin-bottom: 2px; }
     .notif-msg { font-size: 0.80rem; color: var(--text-2); line-height: 1.4; }
     .notif-fecha { font-size: 0.70rem; color: var(--text-3); margin-top: 4px; }
@@ -512,7 +442,8 @@ var miniFondos = '';
     .accesos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px,1fr)); gap: 1rem; }
     .acceso-card { display: block; text-decoration: none; padding: 1.25rem; cursor: pointer; transition: transform 150ms, border-color 150ms; }
     .acceso-card:hover { transform: translateY(-3px); border-color: var(--glass-border-hi); }
-    .acceso-icono { font-size: 1.7rem; margin-bottom: 0.6rem; }
+    .acceso-icono { margin-bottom: 0.6rem; }
+    .acceso-icono svg { width: 1.7rem; height: 1.7rem; }
     .acceso-nombre { font-size: 0.88rem; font-weight: 700; color: var(--text-1); margin-bottom: 3px; font-family: var(--font-d); }
     .acceso-desc { font-size: 0.76rem; color: var(--text-2); }
 
@@ -533,7 +464,6 @@ var miniFondos = '';
     .ani { animation: fadeUp 350ms ease both; }
 
     @media (max-width: 760px) {
-      .sidebar { display: none; }
       .main { margin-left: 0; padding: 1rem; }
     }
     .btn-primary {
@@ -561,9 +491,10 @@ var miniFondos = '';
   </style>
   <script src="sia-sesion.js"></script>
   <script src="sia-utils.js"></script>
+  <link rel="stylesheet" href="css/sidebar.css">
 </head>
 <body>
-
+<script src="js/sidebar.js"></script>
 <script src="sia-ui.js"></script>
 <div class="sia-fondo" id="siaFondo"></div>
 
@@ -584,22 +515,22 @@ var miniFondos = '';
 
   <div id="vistaLocal">
 
-  <!-- Estado del curso (solo estudiantes) -->
-  <div class="glass ani banner-codigo" id="cardCursoEstudiante" style="display:none"></div>
+  <!-- Estado del grado (solo estudiantes) -->
+  <div class="glass ani banner-codigo" id="cardGradoEstudiante" style="display:none"></div>
 
   <!-- Mis tareas (solo estudiantes) -->
   <div class="glass ani" id="cardMisTareas" style="display:none;animation-delay:40ms">
     <div class="card-header">
       <div class="card-titulo">Mis tareas</div>
-      <div class="card-sub">Tareas asignadas en tu curso. Márcalas como entregadas.</div>
+      <div class="card-sub">Tareas asignadas en tu grado. Márcalas como entregadas.</div>
     </div>
     <div id="listaTareasEstudiante">
       <div class="empty">Cargando...</div>
     </div>
   </div>
 
-  <!-- Chat del curso (Ronda F, F5): avisos del profesor y del sistema -->
-  <div id="chatCursoContenedor" class="ani" style="animation-delay:60ms"></div>
+  <!-- Chat del grado (Ronda F, F5): avisos del profesor y del sistema -->
+  <div id="chatGradoContenedor" class="ani" style="animation-delay:60ms"></div>
 
   <div class="glass ani" style="animation-delay:80ms">
 <div class="card-header">
@@ -733,31 +664,31 @@ var miniFondos = '';
 
   const accesosPorRol = {
     superadmin: [
-      { icon:'🏫', nombre:'Instituciones', desc:'Aprobar solicitudes', href:'panel-superadmin.html' },
+      { icon:'building-2', nombre:'Instituciones', desc:'Aprobar solicitudes', href:'panel-superadmin.html' },
     ],
     admin: [
-      { icon:'👨‍🏫', nombre:'Docentes',         desc:'Gestionar solicitudes', href:'panel-admin.html' },
-      { icon:'🎓',   nombre:'Gestión académica', desc:'Cursos y materias',     href:'academico.html' },
-      { icon:'📢',   nombre:'Comunicados',       desc:'Publicar avisos',       href:'comunicados.html' },
-      { icon:'📅',   nombre:'Calendario',        desc:'Eventos y cierres',     href:'calendario.html' },
+      { icon:'users-round', nombre:'Docentes',         desc:'Gestionar solicitudes', href:'panel-admin.html' },
+      { icon:'graduation-cap', nombre:'Gestión académica', desc:'Cursos, grados y materias', href:'academico.html' },
+      { icon:'megaphone', nombre:'Comunicados',       desc:'Publicar avisos',       href:'comunicados.html' },
+      { icon:'calendar-days', nombre:'Calendario',        desc:'Eventos y cierres',     href:'calendario.html' },
     ],
     docente: [
-      { icon:'📝', nombre:'Mis clases',  desc:'Notas y asistencia',  href:'mis-clases.html' },
-      { icon:'📂', nombre:'Tareas',      desc:'Asignar actividades', href:'mis-clases.html' },
-      { icon:'📢', nombre:'Comunicados', desc:'Avisos del colegio',  href:'comunicados.html' },
-      { icon:'📅', nombre:'Calendario',  desc:'Eventos de tus cursos', href:'calendario.html' },
+      { icon:'book-open-check', nombre:'Mis clases',  desc:'Notas y asistencia',  href:'mis-clases.html' },
+      { icon:'clipboard-list', nombre:'Tareas',      desc:'Asignar actividades', href:'mis-clases.html' },
+      { icon:'megaphone', nombre:'Comunicados', desc:'Avisos del colegio',  href:'comunicados.html' },
+      { icon:'calendar-days', nombre:'Calendario',  desc:'Eventos de tus grados', href:'calendario.html' },
     ],
 estudiante: [
-      { icon:'📊', nombre:'Mis notas',   desc:'Ver calificaciones', href:'reporte-estudiante.html' },
-      { icon:'📅', nombre:'Asistencia',  desc:'Ver mi asistencia',  href:'materia-estudiante.html?tab=asistencia' },
-      { icon:'📂', nombre:'Tareas',      desc:'Ver entregas',       href:'#cardMisTareas' },
-      { icon:'📢', nombre:'Comunicados', desc:'Avisos del colegio', href:'comunicados.html' },
-      { icon:'🗓️', nombre:'Calendario',  desc:'Eventos de tu curso', href:'calendario.html' },
+      { icon:'chart-column', nombre:'Mis notas',   desc:'Ver calificaciones', href:'reporte-estudiante.html' },
+      { icon:'calendar-check', nombre:'Asistencia',  desc:'Ver mi asistencia',  href:'materia-estudiante.html?tab=asistencia' },
+      { icon:'clipboard-list', nombre:'Tareas',      desc:'Ver entregas',       href:'#cardMisTareas' },
+      { icon:'megaphone', nombre:'Comunicados', desc:'Avisos del colegio', href:'comunicados.html' },
+      { icon:'calendar-days', nombre:'Calendario',  desc:'Eventos de tu grado', href:'calendario.html' },
     ],
 acudiente: [
-      { icon:'📊', nombre:'Notas',       desc:'Ver calificaciones', href:'reporte-estudiante.html' },
-      { icon:'📢', nombre:'Comunicados', desc:'Avisos del colegio', href:'comunicados.html' },
-      { icon:'🗓️', nombre:'Calendario',  desc:'Eventos del curso',  href:'calendario.html' },
+      { icon:'chart-column', nombre:'Notas',       desc:'Ver calificaciones', href:'reporte-estudiante.html' },
+      { icon:'megaphone', nombre:'Comunicados', desc:'Avisos del colegio', href:'comunicados.html' },
+      { icon:'calendar-days', nombre:'Calendario',  desc:'Eventos del grado',  href:'calendario.html' },
     ],
   };
 
@@ -767,11 +698,12 @@ acudiente: [
   (accesosPorRol[rol] || []).forEach(item => {
     accesosEl.innerHTML += `
       <a class="acceso-card glass" href="${item.href}">
-        <div class="acceso-icono">${item.icon}</div>
+        <div class="acceso-icono" aria-hidden="true"><i data-lucide="${item.icon}"></i></div>
         <div class="acceso-nombre">${item.nombre}</div>
         <div class="acceso-desc">${item.desc}</div>
       </a>`;
   });
+  if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
 
   function urlActividadNotificacion(notificacion) {
     if (!notificacion.actividad_id) return null;
@@ -780,12 +712,12 @@ acudiente: [
       actividad: String(notificacion.actividad_id),
     });
     const esActividadDirector = Number(notificacion.es_actividad_director) === 1;
-    if (esActividadDirector && notificacion.grupo_id) {
-      parametros.set('curso', notificacion.grupo_id);
+    if (esActividadDirector && notificacion.grado_id) {
+      parametros.set('grado', notificacion.grado_id);
     } else if (notificacion.materia_id) {
       parametros.set('materia', notificacion.materia_id);
-    } else if (notificacion.grupo_id) {
-      parametros.set('curso', notificacion.grupo_id);
+    } else if (notificacion.grado_id) {
+      parametros.set('grado', notificacion.grado_id);
     } else {
       return null;
     }
@@ -817,7 +749,7 @@ acudiente: [
 
       const destino = urlActividadNotificacion(notificacion);
       if (!destino) {
-        mostrarErrorNotificacion(tarjeta, 'No se encontró la materia o curso de esta actividad.');
+        mostrarErrorNotificacion(tarjeta, 'No se encontró la materia o grado de esta actividad.');
         return;
       }
       window.location.href = destino;
@@ -839,19 +771,19 @@ acudiente: [
         return;
       }
       const iconos = {
-        solicitud_institucion: '🏫', solicitud_docente: '👨‍🏫',
-        aprobacion: '✅', rechazo: '❌', comunicado: '📢',
-        nota_publicada: '📊', tarea_asignada: '📂', entrega_calificada: '📝',
+        solicitud_institucion: 'building-2', solicitud_docente: 'users-round',
+        aprobacion: 'circle-check', rechazo: 'circle-x', comunicado: 'megaphone',
+        nota_publicada: 'chart-column', tarea_asignada: 'clipboard-list', entrega_calificada: 'file-check-2',
       };
       const notificaciones = data.notificaciones.slice(0, 5);
       lista.innerHTML = notificaciones.map(n => {
-        const accionable = Boolean(n.actividad_id && (n.materia_id || n.grupo_id));
+        const accionable = Boolean(n.actividad_id && (n.materia_id || n.grado_id));
         const atributosAccion = accionable
           ? `role="button" tabindex="0" data-notificacion-id="${escaparHtml(n.id)}" aria-label="Abrir actividad: ${escaparHtml(n.titulo)}"`
           : '';
         return `
         <div class="notif-card ${n.leida ? '' : 'no-leida'}" ${atributosAccion}>
-          <div class="notif-icono">${iconos[n.tipo] || '🔔'}</div>
+          <div class="notif-icono" aria-hidden="true"><i data-lucide="${iconos[n.tipo] || 'bell'}"></i></div>
           <div>
             <div class="notif-titulo">${escaparHtml(n.titulo)}</div>
             <div class="notif-msg">${escaparHtml(n.mensaje)}</div>
@@ -859,6 +791,7 @@ acudiente: [
           </div>
         </div>`;
       }).join('');
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
       lista.querySelectorAll('[data-notificacion-id]').forEach(tarjeta => {
         const notificacion = notificaciones.find(n => String(n.id) === tarjeta.dataset.notificacionId);
         if (!notificacion) return;
@@ -935,11 +868,11 @@ function cerrarSesion() {
   }
 
   /* ══════════════════════════════════
-     CURSO DEL ESTUDIANTE (unirse / revalidar)
+     GRADO DEL ESTUDIANTE (unirse / revalidar)
   ══════════════════════════════════ */
-  async function cargarCursoEstudiante() {
+  async function cargarGradoEstudiante() {
     if (usuario.rol !== 'estudiante') return;
-    const card = document.getElementById('cardCursoEstudiante');
+    const card = document.getElementById('cardGradoEstudiante');
     try {
       const res  = await fetch(`${API}/api/matriculas/estudiante/${usuario.id}`, { headers });
       const data = await res.json();
@@ -948,10 +881,10 @@ function cerrarSesion() {
       if (!data.matricula) {
         card.style.display = '';
         card.innerHTML = `
-          <div class="card-titulo">Únete a tu curso</div>
-          <div class="card-sub">Todavía no tienes un curso activo. Pídele el código a tu director de curso.</div>
+          <div class="card-titulo">Únete a tu grado</div>
+          <div class="card-sub">Todavía no tienes un grado activo. Pídele a tu director el código de matrícula del grado.</div>
           <form id="formUnirseClase">
-            <input type="text" id="codigoUnirse" placeholder="Código de clase" maxlength="8" required />
+            <input type="text" id="codigoUnirse" placeholder="Código de matrícula del grado" maxlength="8" required />
             <button type="submit" class="btn btn-primary" id="btnUnirseClase">Unirme</button>
           </form>
           <div class="banner-msg error" id="msgUnirseClase"></div>`;
@@ -969,12 +902,12 @@ function cerrarSesion() {
             });
             const d = await r.json();
             if (!d.ok) {
-              msg.textContent = d.mensaje || 'No se pudo unir al curso.';
+              msg.textContent = d.mensaje || 'No se pudo unir al grado.';
               msg.classList.add('visible');
               btn.disabled = false;
               return;
             }
-            cargarCursoEstudiante();
+            cargarGradoEstudiante();
           } catch {
             msg.textContent = 'Error de conexión. Intenta de nuevo.';
             msg.classList.add('visible');
@@ -988,10 +921,10 @@ function cerrarSesion() {
       if (mt.requiere_revalidacion) {
         card.style.display = '';
         card.innerHTML = `
-          <div class="card-titulo">Tu curso: ${mt.grado} ${mt.grupo}</div>
-          <div class="card-sub">⚠️ El código de clase se ha renovado, por favor digita el nuevo código.</div>
+          <div class="card-titulo">Curso ${mt.curso} · Grado ${mt.grado} (${mt.curso}${mt.grado})</div>
+          <div class="card-sub">El código de matrícula del grado se renovó. Ingresa el nuevo código.</div>
           <form id="formRevalidar">
-            <input type="text" id="codigoRevalidar" placeholder="Nuevo código de clase" maxlength="8" required />
+            <input type="text" id="codigoRevalidar" placeholder="Nuevo código de matrícula" maxlength="8" required />
             <button type="submit" class="btn btn-primary" id="btnRevalidar">Confirmar</button>
           </form>
           <div class="banner-msg error" id="msgRevalidar"></div>`;
@@ -1014,7 +947,7 @@ function cerrarSesion() {
               btn.disabled = false;
               return;
             }
-            cargarCursoEstudiante();
+            cargarGradoEstudiante();
           } catch {
             msg.textContent = 'Error de conexión. Intenta de nuevo.';
             msg.classList.add('visible');
@@ -1027,7 +960,7 @@ function cerrarSesion() {
       // Todo en orden: no hace falta mostrar nada.
       card.style.display = 'none';
     } catch (err) {
-      console.error('Error cargando el curso del estudiante:', err);
+      console.error('Error cargando el grado del estudiante:', err);
     }
   }
 
@@ -1062,7 +995,7 @@ function cerrarSesion() {
         const archivosHtml = archivos.length
           ? archivos.map(a => `
               <div class="notif-msg" style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
-                <button type="button" class="btn btn-ghost btn-sm" onclick="descargarArchivoTarea('${t.id}','${a.id}')">⬇ ${escaparHtml(a.nombre_original)}</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="descargarArchivoTarea('${t.id}','${a.id}')">Descargar ${escaparHtml(a.nombre_original)}</button>
                 ${yaCalificada ? '' : `<button type="button" class="btn btn-ghost btn-sm" onclick="quitarArchivoTarea('${t.id}','${a.id}')">Quitar</button>`}
               </div>`).join('')
           : '';
@@ -1077,7 +1010,7 @@ function cerrarSesion() {
           </div>`;
         return `
         <div class="notif-card">
-          <div class="notif-icono">📂</div>
+          <div class="notif-icono" aria-hidden="true"><i data-lucide="clipboard-list"></i></div>
           <div style="flex:1">
             <div class="notif-titulo">${t.materia} — ${t.titulo}</div>
             <div class="notif-msg">Entregar: ${t.fecha_entrega} · Valor máx: ${t.valor_max} · Estado: ${t.estado || 'pendiente'}</div>
@@ -1090,6 +1023,7 @@ function cerrarSesion() {
         </div>
       `;
       }).join('');
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
     } catch (err) {
       cont.innerHTML = `<div class="empty">No se pudieron cargar tus tareas: ${escaparHtml(err.message || 'error desconocido')}</div>`;
       console.error('cargarMisTareas error:', err);
@@ -1204,58 +1138,58 @@ function cerrarSesion() {
     socket.on('tareas:update',         () => cargarMisTareas());
   }
 
-  cargarCursoEstudiante();
+  cargarGradoEstudiante();
   cargarMisTareas();
   cargarNotificaciones();
 
   /* ══════════════════════════════════
-     CHAT DEL CURSO (Ronda F, F5)
-     Estudiante: chat de su curso activo. Acudiente: selector
-     entre sus acudidos (varios cursos → varios chats).
+     CHAT DEL GRADO (Ronda F, F5)
+     Estudiante: chat de su grado activo. Acudiente: selector
+     entre sus acudidos (varios grados → varios chats).
   ══════════════════════════════════ */
-  async function montarChatCurso() {
-    if (!window.SIAChatCurso) return;
-    const cont = document.getElementById('chatCursoContenedor');
+  async function montarChatGrado() {
+    if (!window.SIAChatGrado) return;
+    const cont = document.getElementById('chatGradoContenedor');
     if (!cont) return;
     try {
       if (usuario.rol === 'estudiante') {
-        const data = await (await fetch(`${API}/api/matriculas/mi-curso`, { headers })).json();
-        if (data.ok && data.matricula && data.matricula.grupo_id) {
-          window.SIAChatCurso.montar(data.matricula.grupo_id, cont);
+        const data = await (await fetch(`${API}/api/matriculas/mi-grado`, { headers })).json();
+        if (data.ok && data.matricula && data.matricula.grado_id) {
+          window.SIAChatGrado.montar(data.matricula.grado_id, cont);
         } else {
-          cont.innerHTML = '<div class="empty">Aún no perteneces a un curso.</div>';
+          cont.innerHTML = '<div class="empty">Aún no perteneces a un grado.</div>';
         }
       } else if (usuario.rol === 'acudiente') {
         const data = await (await fetch(`${API}/api/matriculas/mis-hijos`, { headers })).json();
-        const hijos = (data.hijos || []).filter(h => h.grupo_id);
+        const hijos = (data.hijos || []).filter(h => h.grado_id);
         if (!hijos.length) {
-          cont.innerHTML = '<div class="empty">Tus acudidos no tienen curso activo.</div>';
+          cont.innerHTML = '<div class="empty">Tus acudidos no tienen grado activo.</div>';
         } else if (hijos.length === 1) {
-          window.SIAChatCurso.montar(hijos[0].grupo_id, cont);
+          window.SIAChatGrado.montar(hijos[0].grado_id, cont);
         } else {
-          // Varios acudidos en distintos cursos: selector.
+          // Varios acudidos en distintos grados: selector.
           cont.innerHTML = `<div style="margin-bottom:.6rem">
               <select id="ccSelectorHijo" style="min-width:220px">
-                ${hijos.map((h, i) => `<option value="${h.grupo_id}"${i === 0 ? ' selected' : ''}>${h.nombres} ${h.apellidos} — ${h.grado}${h.grupo}</option>`).join('')}
+                ${hijos.map((h, i) => `<option value="${h.grado_id}"${i === 0 ? ' selected' : ''}>${h.nombres} ${h.apellidos} — Curso ${h.curso} · Grado ${h.grado} (${h.curso}${h.grado})</option>`).join('')}
               </select>
             </div>
             <div id="ccHijoContenedor"></div>`;
           const destino = cont.querySelector('#ccHijoContenedor');
           document.getElementById('ccSelectorHijo').addEventListener('change', (e) => {
-            window.SIAChatCurso.desmontar();
-            window.SIAChatCurso.montar(e.target.value, destino);
+            window.SIAChatGrado.desmontar();
+            window.SIAChatGrado.montar(e.target.value, destino);
           });
-          window.SIAChatCurso.montar(hijos[0].grupo_id, destino);
+          window.SIAChatGrado.montar(hijos[0].grado_id, destino);
         }
       }
     } catch (err) {
-      console.error('montarChatCurso:', err);
+      console.error('montarChatGrado:', err);
     }
   }
-  montarChatCurso();
+  montarChatGrado();
 </script>
 <script src="chat-drawer-inyector.js"></script>
-<script src="sia-chat-curso.js"></script>
+<script src="sia-chat-grado.js"></script>
 <script src="sia-identidad.js"></script>
 </body>
 </html>

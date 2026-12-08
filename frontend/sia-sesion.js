@@ -2,7 +2,7 @@
    ─────────────────────────────────────────────────────────────────────────
    El JWT del sistema dura 8 horas (JWT_EXPIRES_IN). Si una pestaña queda
    abierta más tiempo que eso, TODAS las peticiones a la API responden 401
-   y el panel se queda a medias: las tablas vacías ("No hay cursos creados"),
+   y el panel se queda a medias: las tablas vacías ("No hay grados creados"),
    los modales en "Cargando..." para siempre y los botones sin efecto.
    El usuario no ve ningún error, sólo parece que "ningún botón funciona".
 

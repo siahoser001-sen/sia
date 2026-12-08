@@ -7,9 +7,9 @@
 const pool = require('../config/db');
 const fs   = require('fs');
 const {
-  materiaPerteneceAlGrupo,
-  docenteAsignadoEnGrupo,
-} = require('./materias-curso.util');
+  materiaPerteneceAlGrado,
+  docenteAsignadoEnGrado,
+} = require('./materias-grado.util');
 
 const MAX_ARCHIVOS_ENTREGA = 5;
 
@@ -88,25 +88,25 @@ function periodoAbierto(periodo, hoy = hoyISO()) {
   return hoy >= soloFecha(periodo.fecha_inicio) && hoy <= soloFecha(periodo.fecha_fin);
 }
 
-async function estudianteMatriculado(estudianteId, grupoId) {
+async function estudianteMatriculado(estudianteId, gradoId) {
   const [rows] = await pool.query(
     `SELECT 1 FROM matriculas
-     WHERE estudiante_id = ? AND grupo_id = ? AND estado = 'activa' LIMIT 1`,
-    [estudianteId, grupoId]
+     WHERE estudiante_id = ? AND grado_id = ? AND estado = 'activa' LIMIT 1`,
+    [estudianteId, gradoId]
   );
   return rows.length > 0;
 }
 
-async function tareaDelGrupoMateria(tarea, materiaId, grupoId) {
+async function tareaDelGradoMateria(tarea, materiaId, gradoId) {
   if (!tarea) return false;
-  if (grupoId && tarea.grupo_id !== grupoId) return false;
+  if (gradoId && tarea.grado_id !== gradoId) return false;
   if (materiaId && tarea.materia_id !== materiaId) return false;
   return true;
 }
 
 // Mismo criterio que _puedeVerTareas de tareas.controller.js:
 // admin/superadmin de la institución, docente asignado a la materia
-// en el curso de la tarea o director de ese curso.
+// en el grado de la tarea o director de ese grado.
 async function puedeVerEntregas(usuario, tarea) {
   const [rows] = await pool.query(
     `SELECT m.id, m.institucion_id FROM materias m WHERE m.id = ? LIMIT 1`,
@@ -118,12 +118,12 @@ async function puedeVerEntregas(usuario, tarea) {
   if (usuario.rol === 'admin') return materia.institucion_id === usuario.institucion_id;
   if (usuario.rol === 'docente') {
     const [director] = await pool.query(
-      `SELECT 1 FROM grupos WHERE id = ? AND director_id = ? LIMIT 1`,
-      [tarea.grupo_id, usuario.id]
+      `SELECT 1 FROM grados WHERE id = ? AND director_id = ? LIMIT 1`,
+      [tarea.grado_id, usuario.id]
     );
     if (director.length) return true;
-    if (!(await materiaPerteneceAlGrupo(pool, materia.id, tarea.grupo_id))) return false;
-    return docenteAsignadoEnGrupo(pool, materia.id, usuario.id, tarea.grupo_id);
+    if (!(await materiaPerteneceAlGrado(pool, materia.id, tarea.grado_id))) return false;
+    return docenteAsignadoEnGrado(pool, materia.id, usuario.id, tarea.grado_id);
   }
   return false;
 }
@@ -156,10 +156,10 @@ async function archivosDeEntrega(entregaId) {
 }
 
 // Archivos de todas las entregas de una tarea, agrupados por estudiante.
-async function archivosPorTarea(tareaId, grupoId = null, materiaId = null) {
+async function archivosPorTarea(tareaId, gradoId = null, materiaId = null) {
   const condiciones = ['e.tarea_id = ?'];
   const params = [tareaId];
-  if (grupoId) { condiciones.push('e.grupo_id = ?'); params.push(grupoId); }
+  if (gradoId) { condiciones.push('e.grado_id = ?'); params.push(gradoId); }
   if (materiaId) { condiciones.push('e.materia_id = ?'); params.push(materiaId); }
   const [rows] = await pool.query(
     `SELECT e.estudiante_id, ea.archivo_id AS id, ar.nombre_original, ar.mime_type,
@@ -179,11 +179,11 @@ async function archivosPorTarea(tareaId, grupoId = null, materiaId = null) {
   return mapa;
 }
 
-// Archivos del estudiante en todas las tareas publicadas de su curso,
+// Archivos del estudiante en todas las tareas publicadas de su grado,
 // agrupados por tarea (una sola consulta para el listado del estudiante).
-async function archivosPorEstudianteGrupo(estudianteId, grupoId, materiaId = null) {
-  const condiciones = ['e.estudiante_id = ?', 'e.grupo_id = ?'];
-  const params = [estudianteId, grupoId];
+async function archivosPorEstudianteGrado(estudianteId, gradoId, materiaId = null) {
+  const condiciones = ['e.estudiante_id = ?', 'e.grado_id = ?'];
+  const params = [estudianteId, gradoId];
   if (materiaId) { condiciones.push('e.materia_id = ?'); params.push(materiaId); }
   const [rows] = await pool.query(
     `SELECT e.tarea_id, ea.archivo_id AS id, ar.nombre_original, ar.mime_type,
@@ -222,10 +222,10 @@ module.exports = {
   obtenerPeriodo,
   periodoAbierto,
   estudianteMatriculado,
-  tareaDelGrupoMateria,
+  tareaDelGradoMateria,
   puedeVerEntregas,
   archivosDeEntrega,
   archivosPorTarea,
-  archivosPorEstudianteGrupo,
+  archivosPorEstudianteGrado,
   contarArchivosEntrega,
 };

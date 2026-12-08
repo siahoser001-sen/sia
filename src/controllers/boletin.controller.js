@@ -6,9 +6,9 @@
 //  una fila nueva, no se sobreescribe la anterior).
 //
 //  Permiso: admin/superadmin de la institución, el docente director
-//  del curso, o cualquier docente que dicte una materia en ese curso
-//  (el ROADMAP pedía el botón "visible para director de curso y para
-//  el profesor" — se interpretó como cualquier docente del curso, no
+//  del grado, o cualquier docente que dicte una materia en ese grado
+//  (el ROADMAP pedía el botón "visible para director de grado y para
+//  el profesor" — se interpretó como cualquier docente del grado, no
 //  solo el director; más amplio que resumen.controller.js).
 // ============================================================
 
@@ -18,10 +18,10 @@ const crypto = require('crypto');
 const PDFDocument = require('pdfkit');
 const pool = require('../config/db');
 const {
-  condicionMateriaEnGrupo,
-  parametrosMateriaEnGrupo,
-  materiasConDocentesDeGrupo,
-} = require('../utils/materias-curso.util');
+  condicionMateriaEnGrado,
+  parametrosMateriaEnGrado,
+  materiasConDocentesDeGrado,
+} = require('../utils/materias-grado.util');
 const {
   obtenerResumenAsistenciaDia,
   totalizarResumenAsistenciaDia,
@@ -31,24 +31,24 @@ const CARPETA_BOLETINES = path.join(__dirname, '../../storage/boletines');
 
 // ---- datos base y permisos -----------------------------------
 
-async function datosGrupo(grupoId) {
+async function datosGrado(gradoId) {
   const [rows] = await pool.query(
-    `SELECT g.id, g.nombre AS grupo_nombre, g.director_id,
-            gr.nombre AS grado_nombre, gr.institucion_id
-     FROM grupos g JOIN grados gr ON gr.id = g.grado_id
+    `SELECT g.id, g.numero AS grado_numero, g.director_id,
+            gr.numero AS curso_numero, gr.institucion_id
+     FROM grados g JOIN cursos gr ON gr.id = g.curso_id
      WHERE g.id = ?`,
-    [grupoId]
+    [gradoId]
   );
   return rows.length ? rows[0] : null;
 }
 
-async function puedeGestionarBoletin(req, grupo) {
-  if (!grupo) return false;
+async function puedeGestionarBoletin(req, grado) {
+  if (!grado) return false;
   if (req.usuario.rol === 'superadmin') return true;
-  if (req.usuario.rol === 'admin') return grupo.institucion_id === req.usuario.institucion_id;
+  if (req.usuario.rol === 'admin') return grado.institucion_id === req.usuario.institucion_id;
   if (req.usuario.rol === 'docente') {
-    if (grupo.director_id === req.usuario.id) return true;
-    const asignaciones = await materiasConDocentesDeGrupo(pool, grupo.id);
+    if (grado.director_id === req.usuario.id) return true;
+    const asignaciones = await materiasConDocentesDeGrado(pool, grado.id);
     return asignaciones.some(m => m.docente_id === req.usuario.id);
   }
   return false;
@@ -100,7 +100,7 @@ function promedioDesdeNotas(rows) {
 
 // ---- arma todos los datos que va a llevar el PDF ---------------
 
-async function armarDatosBoletin(estudianteId, grupoId, periodoId) {
+async function armarDatosBoletin(estudianteId, gradoId, periodoId) {
   const [estudianteRows] = await pool.query(
     `SELECT id, nombres, apellidos, tipo_documento, numero_documento
      FROM usuarios WHERE id = ?`,
@@ -111,12 +111,12 @@ async function armarDatosBoletin(estudianteId, grupoId, periodoId) {
 
   const [institucionRows] = await pool.query(
     `SELECT i.nombre AS institucion_nombre, i.municipio, i.departamento,
-            g.nombre AS grupo_nombre, gr.nombre AS grado_nombre
-     FROM grupos g
-     JOIN grados gr ON gr.id = g.grado_id
+            g.numero AS grado_numero, gr.numero AS curso_numero
+     FROM grados g
+     JOIN cursos gr ON gr.id = g.curso_id
      JOIN instituciones i ON i.id = gr.institucion_id
      WHERE g.id = ?`,
-    [grupoId]
+    [gradoId]
   );
   const institucion = institucionRows[0];
 
@@ -125,25 +125,25 @@ async function armarDatosBoletin(estudianteId, grupoId, periodoId) {
   const [materias] = await pool.query(
     `SELECT m.id, m.nombre, a.nombre AS area_nombre
      FROM materias m JOIN areas a ON a.id = m.area_id
-     WHERE ${condicionMateriaEnGrupo()} AND m.activa = TRUE
+     WHERE ${condicionMateriaEnGrado()} AND m.activa = TRUE
      ORDER BY a.nombre, m.nombre`,
-    parametrosMateriaEnGrupo(grupoId)
+    parametrosMateriaEnGrado(gradoId)
   );
 
   const [notas] = await pool.query(
     `SELECT materia_id, valor, valor_max, peso_pct FROM notas
-     WHERE estudiante_id = ? AND periodo_id = ?
-       AND materia_id IN (SELECT m.id FROM materias m WHERE ${condicionMateriaEnGrupo()})`,
-    [estudianteId, periodoId, ...parametrosMateriaEnGrupo(grupoId)]
+     WHERE estudiante_id = ? AND grado_id = ? AND periodo_id = ?
+       AND materia_id IN (SELECT m.id FROM materias m WHERE ${condicionMateriaEnGrado()})`,
+    [estudianteId, gradoId, periodoId, ...parametrosMateriaEnGrado(gradoId)]
   );
   const notasPorMateria = {};
   for (const n of notas) (notasPorMateria[n.materia_id] ||= []).push(n);
 
   let sqlFallas = `
     SELECT materia_id, COUNT(*) AS fallas FROM asistencia
-    WHERE estudiante_id = ? AND estado = 'ausente'
-      AND materia_id IN (SELECT m.id FROM materias m WHERE ${condicionMateriaEnGrupo()})`;
-  const paramsFallas = [estudianteId, ...parametrosMateriaEnGrupo(grupoId)];
+    WHERE estudiante_id = ? AND grado_id = ? AND estado = 'ausente'
+      AND materia_id IN (SELECT m.id FROM materias m WHERE ${condicionMateriaEnGrado()})`;
+  const paramsFallas = [estudianteId, gradoId, ...parametrosMateriaEnGrado(gradoId)];
   if (periodo) {
     sqlFallas += ` AND fecha BETWEEN ? AND ?`;
     paramsFallas.push(periodo.fecha_inicio, periodo.fecha_fin);
@@ -166,8 +166,8 @@ async function armarDatosBoletin(estudianteId, grupoId, periodoId) {
     ? Number((conPromedio.reduce((a, d) => a + d.promedio, 0) / conPromedio.length).toFixed(2))
     : null;
   const fallasTotales = desglose.reduce((a, d) => a + d.fallas, 0);
-  const asistenciaCurso = totalizarResumenAsistenciaDia(
-    await obtenerResumenAsistenciaDia(grupoId, periodo.fecha_inicio, periodo.fecha_fin, estudianteId)
+  const asistenciaGrado = totalizarResumenAsistenciaDia(
+    await obtenerResumenAsistenciaDia(gradoId, periodo.fecha_inicio, periodo.fecha_fin, estudianteId)
   );
 
   return {
@@ -177,17 +177,17 @@ async function armarDatosBoletin(estudianteId, grupoId, periodoId) {
     materias: desglose,
     promedio_general: promedioGeneral,
     fallas_totales: fallasTotales,
-    asistencia_curso: asistenciaCurso,
+    asistencia_grado: asistenciaGrado,
   };
 }
 
 // ---- informe ANUAL (D8) ----------------------------------------------
 // Recorre TODOS los periodos del año y arma el promedio de cada materia.
 // Los snapshots de `notas_periodo_cierre` solo completan años ya cerrados
-// (D7: periodos cursados en el curso anterior antes de un traslado).
-// Identidad de materia entre cursos: por NOMBRE (regla decidida en D7).
+// (D7: periodos cursados en el grado anterior antes de un traslado).
+// Identidad de materia entre grados: por NOMBRE (regla decidida en D7).
 
-async function armarDatosInformeAnual(estudianteId, grupoId, anioLectivo) {
+async function armarDatosInformeAnual(estudianteId, gradoId, anioLectivo) {
   const [estudianteRows] = await pool.query(
     `SELECT id, nombres, apellidos, tipo_documento, numero_documento
      FROM usuarios WHERE id = ?`,
@@ -198,12 +198,12 @@ async function armarDatosInformeAnual(estudianteId, grupoId, anioLectivo) {
 
   const [institucionRows] = await pool.query(
     `SELECT i.id AS institucion_id, i.nombre AS institucion_nombre, i.municipio, i.departamento,
-            g.nombre AS grupo_nombre, gr.nombre AS grado_nombre
-     FROM grupos g
-     JOIN grados gr ON gr.id = g.grado_id
+            g.numero AS grado_numero, gr.numero AS curso_numero
+     FROM grados g
+     JOIN cursos gr ON gr.id = g.curso_id
      JOIN instituciones i ON i.id = gr.institucion_id
      WHERE g.id = ?`,
-    [grupoId]
+    [gradoId]
   );
   if (!institucionRows.length) return null;
   const institucion = institucionRows[0];
@@ -230,7 +230,7 @@ async function armarDatosInformeAnual(estudianteId, grupoId, anioLectivo) {
       materias: [],
       promedio_general: null,
       fallas_totales: 0,
-      asistencia_curso: { asistio: 0, falta: 0, tarde: 0, justificada: 0, total: 0 },
+      asistencia_grado: { asistio: 0, falta: 0, tarde: 0, justificada: 0, total: 0 },
     };
   }
   const periodoIds = yearPeriodos.map(p => p.id);
@@ -238,9 +238,9 @@ async function armarDatosInformeAnual(estudianteId, grupoId, anioLectivo) {
   const [materias] = await pool.query(
     `SELECT m.id, m.nombre, a.nombre AS area_nombre
      FROM materias m JOIN areas a ON a.id = m.area_id
-     WHERE ${condicionMateriaEnGrupo()} AND m.activa = TRUE
+     WHERE ${condicionMateriaEnGrado()} AND m.activa = TRUE
      ORDER BY a.nombre, m.nombre`,
-    parametrosMateriaEnGrupo(grupoId)
+    parametrosMateriaEnGrado(gradoId)
   );
   const matIds = materias.map(m => m.id);
   const nombresMaterias = materias.map(m => m.nombre);
@@ -259,9 +259,10 @@ async function armarDatosInformeAnual(estudianteId, grupoId, anioLectivo) {
     [notas] = await pool.query(
       `SELECT materia_id, periodo_id, valor, valor_max, peso_pct FROM notas
        WHERE estudiante_id = ?
+         AND grado_id = ?
          AND materia_id IN (${matIds.map(() => '?').join(',')})
          AND periodo_id IN (${periodoIds.map(() => '?').join(',')})`,
-      [estudianteId, ...matIds, ...periodoIds]
+      [estudianteId, gradoId, ...matIds, ...periodoIds]
     );
   }
   const notasPorPeriodoMateria = {};
@@ -315,17 +316,17 @@ async function armarDatosInformeAnual(estudianteId, grupoId, anioLectivo) {
     };
   });
 
-  // Fallas por materia dentro del rango del año (solo materias del curso actual).
+  // Fallas por materia dentro del rango del año (solo materias del grado actual).
   if (matIds.length) {
     const desde = yearPeriodos[0].fecha_inicio;
     const hasta = yearPeriodos[yearPeriodos.length - 1].fecha_fin;
     const [fallas] = await pool.query(
       `SELECT materia_id, COUNT(*) AS total FROM asistencia
-       WHERE estudiante_id = ? AND estado = 'ausente'
+       WHERE estudiante_id = ? AND grado_id = ? AND estado = 'ausente'
          AND fecha BETWEEN ? AND ?
          AND materia_id IN (${matIds.map(() => '?').join(',')})
        GROUP BY materia_id`,
-      [estudianteId, desde, hasta, ...matIds]
+      [estudianteId, gradoId, desde, hasta, ...matIds]
     );
     const fallasPorMateria = {};
     for (const f of fallas) fallasPorMateria[f.materia_id] = f.total;
@@ -340,9 +341,9 @@ async function armarDatosInformeAnual(estudianteId, grupoId, anioLectivo) {
     ? Number((conPromedio.reduce((a, d) => a + d.promedio, 0) / conPromedio.length).toFixed(2))
     : null;
   const fallasTotales = desglose.reduce((a, d) => a + d.fallas, 0);
-  const asistenciaCurso = totalizarResumenAsistenciaDia(
+  const asistenciaGrado = totalizarResumenAsistenciaDia(
     await obtenerResumenAsistenciaDia(
-      grupoId,
+      gradoId,
       yearPeriodos[0].fecha_inicio,
       yearPeriodos[yearPeriodos.length - 1].fecha_fin,
       estudianteId
@@ -357,7 +358,7 @@ async function armarDatosInformeAnual(estudianteId, grupoId, anioLectivo) {
     materias: desglose,
     promedio_general: promedioGeneral,
     fallas_totales: fallasTotales,
-    asistencia_curso: asistenciaCurso,
+    asistencia_grado: asistenciaGrado,
   };
 }
 
@@ -385,7 +386,7 @@ function generarPdfBoletin(datos, observaciones) {
     doc.fontSize(11).font('Helvetica');
     doc.text(`Estudiante: ${datos.estudiante.nombres} ${datos.estudiante.apellidos}`);
     doc.text(`Documento: ${datos.estudiante.tipo_documento} ${datos.estudiante.numero_documento}`);
-    doc.text(`Curso: ${datos.institucion.grado_nombre} - ${datos.institucion.grupo_nombre}`);
+    doc.text(`Grado: ${datos.institucion.curso_numero} - ${datos.institucion.grado_numero}`);
     doc.text(`Periodo: ${datos.periodo.nombre} (${datos.periodo.anio_lectivo})`);
     doc.text(`Del ${datos.periodo.fecha_inicio.toLocaleDateString?.('es-CO') || datos.periodo.fecha_inicio} al ${datos.periodo.fecha_fin.toLocaleDateString?.('es-CO') || datos.periodo.fecha_fin}`);
     doc.moveDown();
@@ -420,7 +421,7 @@ function generarPdfBoletin(datos, observaciones) {
     doc.text(`Promedio general: ${datos.promedio_general !== null ? datos.promedio_general : '—'}`);
     doc.text(`Fallas históricas por materia: ${datos.fallas_totales}`);
     doc.text(
-      `Asistencia diaria del curso: asistió ${datos.asistencia_curso.asistio}, tarde ${datos.asistencia_curso.tarde}, falta ${datos.asistencia_curso.falta}, justificada ${datos.asistencia_curso.justificada}`
+      `Asistencia diaria del grado: asistió ${datos.asistencia_grado.asistio}, tarde ${datos.asistencia_grado.tarde}, falta ${datos.asistencia_grado.falta}, justificada ${datos.asistencia_grado.justificada}`
     );
 
     if (observaciones) {
@@ -457,7 +458,7 @@ function generarPdfInformeAnual(datos, observaciones) {
     doc.fontSize(11).font('Helvetica');
     doc.text(`Estudiante: ${datos.estudiante.nombres} ${datos.estudiante.apellidos}`);
     doc.text(`Documento: ${datos.estudiante.tipo_documento} ${datos.estudiante.numero_documento}`);
-    doc.text(`Curso: ${datos.institucion.grado_nombre} - ${datos.institucion.grupo_nombre}`);
+    doc.text(`Grado: ${datos.institucion.curso_numero} - ${datos.institucion.grado_numero}`);
     doc.text(`Año lectivo: ${datos.anio_lectivo} · Periodos: ${datos.periodos.map(p => p.nombre).join(', ') || 'Ninguno'}`);
     doc.moveDown();
 
@@ -501,7 +502,7 @@ function generarPdfInformeAnual(datos, observaciones) {
     doc.text(`Promedio anual: ${datos.promedio_general !== null ? datos.promedio_general : '—'}`);
     doc.text(`Fallas históricas por materia: ${datos.fallas_totales}`);
     doc.text(
-      `Asistencia diaria del curso: asistió ${datos.asistencia_curso.asistio}, tarde ${datos.asistencia_curso.tarde}, falta ${datos.asistencia_curso.falta}, justificada ${datos.asistencia_curso.justificada}`
+      `Asistencia diaria del grado: asistió ${datos.asistencia_grado.asistio}, tarde ${datos.asistencia_grado.tarde}, falta ${datos.asistencia_grado.falta}, justificada ${datos.asistencia_grado.justificada}`
     );
 
     if (observaciones) {
@@ -520,36 +521,36 @@ function generarPdfInformeAnual(datos, observaciones) {
 
 // ────────────────────────────────────────────────────────────
 //  POST /api/boletines/estudiante/:estudianteId/generar
-//  body: { grupo_id, periodo_id? , observaciones? }
+//  body: { grado_id, periodo_id? , observaciones? }
 // ────────────────────────────────────────────────────────────
 exports.generarBoletin = async (req, res) => {
   const { estudianteId } = req.params;
-  const { grupo_id, periodo_id, observaciones } = req.body;
+  const { grado_id, periodo_id, observaciones } = req.body;
 
-  if (!grupo_id) {
-    return res.status(400).json({ ok: false, mensaje: 'Falta grupo_id.' });
+  if (!grado_id) {
+    return res.status(400).json({ ok: false, mensaje: 'Falta grado_id.' });
   }
 
   try {
-    const grupo = await datosGrupo(grupo_id);
-    if (!(await puedeGestionarBoletin(req, grupo))) {
-      return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para generar el boletín de este curso.' });
+    const grado = await datosGrado(grado_id);
+    if (!(await puedeGestionarBoletin(req, grado))) {
+      return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para generar el boletín de este grado.' });
     }
 
     const [matriculado] = await pool.query(
-      `SELECT 1 FROM matriculas WHERE estudiante_id = ? AND grupo_id = ? AND estado = 'activa'`,
-      [estudianteId, grupo_id]
+      `SELECT 1 FROM matriculas WHERE estudiante_id = ? AND grado_id = ? AND estado = 'activa'`,
+      [estudianteId, grado_id]
     );
     if (!matriculado.length) {
-      return res.status(404).json({ ok: false, mensaje: 'Ese estudiante no está matriculado activo en este curso.' });
+      return res.status(404).json({ ok: false, mensaje: 'Ese estudiante no está matriculado activo en este grado.' });
     }
 
-    const periodoId = await resolverPeriodoId(periodo_id, grupo.institucion_id);
+    const periodoId = await resolverPeriodoId(periodo_id, grado.institucion_id);
     if (!periodoId) {
       return res.status(409).json({ ok: false, mensaje: 'No hay ningún periodo académico activo ni creado. Crea uno primero.' });
     }
 
-    const datos = await armarDatosBoletin(estudianteId, grupo_id, periodoId);
+    const datos = await armarDatosBoletin(estudianteId, grado_id, periodoId);
     if (!datos) {
       return res.status(404).json({ ok: false, mensaje: 'Estudiante no encontrado.' });
     }
@@ -566,16 +567,16 @@ exports.generarBoletin = async (req, res) => {
     const archivoId = crypto.randomUUID();
     await pool.query(
       `INSERT INTO archivos
-         (id, subido_por, tipo, nombre_original, nombre_storage, ruta_storage, mime_type, tamanio_bytes, es_publico, ref_grupo_id, descripcion)
+         (id, subido_por, tipo, nombre_original, nombre_storage, ruta_storage, mime_type, tamanio_bytes, es_publico, ref_grado_id, descripcion)
        VALUES (?, ?, 'boletin', ?, ?, ?, 'application/pdf', ?, 0, ?, ?)`,
-      [archivoId, req.usuario.id, nombreOriginal, nombreStorage, `/storage/boletines/${nombreStorage}`, pdfBuffer.length, grupo_id, descripcionArchivo]
+      [archivoId, req.usuario.id, nombreOriginal, nombreStorage, `/storage/boletines/${nombreStorage}`, pdfBuffer.length, grado_id, descripcionArchivo]
     );
 
     const boletinId = crypto.randomUUID();
     await pool.query(
-      `INSERT INTO boletines (id, estudiante_id, grupo_id, periodo_id, generado_por, archivo_id, observaciones)
+      `INSERT INTO boletines (id, estudiante_id, grado_id, periodo_id, generado_por, archivo_id, observaciones)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [boletinId, estudianteId, grupo_id, periodoId, req.usuario.id, archivoId, observaciones || null]
+      [boletinId, estudianteId, grado_id, periodoId, req.usuario.id, archivoId, observaciones || null]
     );
 
     return res.status(201).json({
@@ -592,16 +593,16 @@ exports.generarBoletin = async (req, res) => {
 // ────────────────────────────────────────────────────────────
 //  POST /api/boletines/estudiante/:estudianteId/generar-anual
 //  Informe de TODO el año (D8): promedio anual por materia combinando el
-//  snapshot de D7 (periodos del curso anterior). Lo pueden generar el
-//  admin/superadmin, el director o docente del curso, el propio
+//  snapshot de D7 (periodos del grado anterior). Lo pueden generar el
+//  admin/superadmin, el director o docente del grado, el propio
 //  estudiante (self) y el acudiente de ese estudiante (su hijo).
-//  body: { grupo_id?, anio_lectivo?, observaciones? }
-//  - Si no mandan grupo_id, se usa la matrícula activa del estudiante.
+//  body: { grado_id?, anio_lectivo?, observaciones? }
+//  - Si no mandan grado_id, se usa la matrícula activa del estudiante.
 //  - Si no mandan anio_lectivo, el de esa matrícula.
 // ────────────────────────────────────────────────────────────
 exports.generarInformeAnual = async (req, res) => {
   const { estudianteId } = req.params;
-  const { grupo_id, anio_lectivo, observaciones } = req.body;
+  const { grado_id, anio_lectivo, observaciones } = req.body;
 
   try {
     const estudiante = await pool.query(`SELECT id FROM usuarios WHERE id = ?`, [estudianteId]);
@@ -609,17 +610,17 @@ exports.generarInformeAnual = async (req, res) => {
       return res.status(404).json({ ok: false, mensaje: 'Estudiante no encontrado.' });
     }
 
-    // Matrícula activa (grupo + año por defecto) si no especifican
-    // el grupo. Para el estudiante o acudiente SIEMPRE se usa la propia
-    // (no pueden pedir el informe de otro curso).
-    let grupoSeleccionado = grupo_id || null;
+    // Matrícula activa (grado + año por defecto) si no especifican
+    // el grado. Para el estudiante o acudiente SIEMPRE se usa la propia
+    // (no pueden pedir el informe de otro grado).
+    let gradoseleccionado = grado_id || null;
     let anioSeleccionado = anio_lectivo || null;
 
     const [matricula] = await pool.query(
-      `SELECT mt.grupo_id, mt.anio_lectivo
+      `SELECT mt.grado_id, mt.anio_lectivo
        FROM matriculas mt
-       JOIN grupos g ON g.id = mt.grupo_id
-       JOIN grados gr ON gr.id = g.grado_id
+       JOIN grados g ON g.id = mt.grado_id
+       JOIN cursos gr ON gr.id = g.curso_id
        WHERE mt.estudiante_id = ? AND mt.estado = 'activa'
          AND gr.institucion_id = COALESCE(?, (SELECT institucion_id FROM usuarios WHERE id = ?))
        ORDER BY mt.created_at DESC LIMIT 1`,
@@ -633,43 +634,43 @@ exports.generarInformeAnual = async (req, res) => {
     }
 
     if (!esStaff) {
-      // Estudiante/acudiente: solo el grupo activo del estudiante.
+      // Estudiante/acudiente: solo el grado activo del estudiante.
       if (!matricula.length) {
         return res.status(404).json({ ok: false, mensaje: 'El estudiante no tiene una matrícula activa.' });
       }
-      grupoSeleccionado = matricula[0].grupo_id;
+      gradoseleccionado = matricula[0].grado_id;
       anioSeleccionado = anioSeleccionado === null ? matricula[0].anio_lectivo : anioSeleccionado;
     } else {
-      if (!grupoSeleccionado) {
+      if (!gradoseleccionado) {
         if (!matricula.length) {
           return res.status(404).json({ ok: false, mensaje: 'El estudiante no tiene una matrícula activa.' });
         }
-        grupoSeleccionado = matricula[0].grupo_id;
+        gradoseleccionado = matricula[0].grado_id;
       }
       if (anioSeleccionado === null) anioSeleccionado = matricula.length ? matricula[0].anio_lectivo : null;
     }
 
-    const grupo = await datosGrupo(grupoSeleccionado);
-    if (!grupo) {
-      return res.status(404).json({ ok: false, mensaje: 'Curso no encontrado.' });
+    const grado = await datosGrado(gradoseleccionado);
+    if (!grado) {
+      return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado.' });
     }
 
-    // Para el staff aplican los permisos del curso; para el estudiante/
+    // Para el staff aplican los permisos del grado; para el estudiante/
     // acudiente ya validamos el vínculo arriba.
-    if (esStaff && !(await puedeGestionarBoletin(req, grupo))) {
-      return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para generar el informe anual de este curso.' });
+    if (esStaff && !(await puedeGestionarBoletin(req, grado))) {
+      return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para generar el informe anual de este grado.' });
     }
 
     // Año por defecto = el de la institución (último periodo creado).
     if (!anioSeleccionado) {
       const [per] = await pool.query(
         `SELECT MAX(anio_lectivo) AS anio FROM periodos_academicos WHERE institucion_id = ?`,
-        [grupo.institucion_id]
+        [grado.institucion_id]
       );
       anioSeleccionado = per.length && per[0].anio !== null ? per[0].anio : new Date().getFullYear();
     }
 
-    const datos = await armarDatosInformeAnual(estudianteId, grupoSeleccionado, anioSeleccionado);
+    const datos = await armarDatosInformeAnual(estudianteId, gradoseleccionado, anioSeleccionado);
     if (!datos) {
       return res.status(404).json({ ok: false, mensaje: 'No se pudieron armar los datos del informe.' });
     }
@@ -689,16 +690,16 @@ exports.generarInformeAnual = async (req, res) => {
     const archivoId = crypto.randomUUID();
     await pool.query(
       `INSERT INTO archivos
-         (id, subido_por, tipo, nombre_original, nombre_storage, ruta_storage, mime_type, tamanio_bytes, es_publico, ref_grupo_id, descripcion)
+         (id, subido_por, tipo, nombre_original, nombre_storage, ruta_storage, mime_type, tamanio_bytes, es_publico, ref_grado_id, descripcion)
        VALUES (?, ?, 'boletin', ?, ?, ?, 'application/pdf', ?, 0, ?, ?)`,
-      [archivoId, req.usuario.id, nombreOriginal, nombreStorage, `/storage/boletines/${nombreStorage}`, pdfBuffer.length, grupoSeleccionado, descripcionArchivo]
+      [archivoId, req.usuario.id, nombreOriginal, nombreStorage, `/storage/boletines/${nombreStorage}`, pdfBuffer.length, gradoseleccionado, descripcionArchivo]
     );
 
     const boletinId = crypto.randomUUID();
     await pool.query(
-      `INSERT INTO boletines (id, estudiante_id, grupo_id, periodo_id, tipo, anio_lectivo, generado_por, archivo_id, observaciones)
+      `INSERT INTO boletines (id, estudiante_id, grado_id, periodo_id, tipo, anio_lectivo, generado_por, archivo_id, observaciones)
        VALUES (?, ?, ?, NULL, 'anual', ?, ?, ?, ?, ?)`,
-      [boletinId, estudianteId, grupoSeleccionado, anioSeleccionado, req.usuario.id, archivoId, observaciones || null]
+      [boletinId, estudianteId, gradoseleccionado, anioSeleccionado, req.usuario.id, archivoId, observaciones || null]
     );
 
     return res.status(201).json({
@@ -713,18 +714,18 @@ exports.generarInformeAnual = async (req, res) => {
 };
 
 // ────────────────────────────────────────────────────────────
-//  GET /api/boletines/estudiante/:estudianteId?grupo_id=
-//  Historial de boletines ya generados para ese estudiante en ese curso.
+//  GET /api/boletines/estudiante/:estudianteId?grado_id=
+//  Historial de boletines ya generados para ese estudiante en ese grado.
 // ────────────────────────────────────────────────────────────
 exports.historialEstudiante = async (req, res) => {
   const { estudianteId } = req.params;
-  const { grupo_id } = req.query;
+  const { grado_id } = req.query;
 
   try {
-    let grupoId = grupo_id || null;
-    if (!grupoId) {
+    let gradoId = grado_id || null;
+    if (!gradoId) {
       const [matricula] = await pool.query(
-        `SELECT grupo_id FROM matriculas
+        `SELECT grado_id FROM matriculas
          WHERE estudiante_id = ? AND estado = 'activa'
          ORDER BY created_at DESC LIMIT 1`,
         [estudianteId]
@@ -732,11 +733,11 @@ exports.historialEstudiante = async (req, res) => {
       if (!matricula.length) {
         return res.status(404).json({ ok: false, mensaje: 'El estudiante no tiene una matrícula activa.' });
       }
-      grupoId = matricula[0].grupo_id;
+      gradoId = matricula[0].grado_id;
     }
 
-    const grupo = await datosGrupo(grupoId);
-    const puedeStaff = await puedeGestionarBoletin(req, grupo);
+    const grado = await datosGrado(gradoId);
+    const puedeStaff = await puedeGestionarBoletin(req, grado);
     const puedeSelfHijo = await _puedeVerEstudiante(req, estudianteId);
     if (!puedeStaff && !puedeSelfHijo) {
       return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para ver el historial de este estudiante.' });
@@ -749,9 +750,9 @@ exports.historialEstudiante = async (req, res) => {
        FROM boletines b
        LEFT JOIN periodos_academicos p ON p.id = b.periodo_id
        JOIN usuarios u ON u.id = b.generado_por
-       WHERE b.estudiante_id = ? AND b.grupo_id = ?
+       WHERE b.estudiante_id = ? AND b.grado_id = ?
        ORDER BY b.created_at DESC`,
-      [estudianteId, grupoId]
+      [estudianteId, gradoId]
     );
 
     return res.json({
@@ -773,7 +774,7 @@ exports.descargarBoletin = async (req, res) => {
 
   try {
     const [rows] = await pool.query(
-      `SELECT b.grupo_id, b.estudiante_id, a.ruta_storage, a.nombre_original
+      `SELECT b.grado_id, b.estudiante_id, a.ruta_storage, a.nombre_original
        FROM boletines b JOIN archivos a ON a.id = b.archivo_id
        WHERE b.id = ?`,
       [id]
@@ -783,8 +784,8 @@ exports.descargarBoletin = async (req, res) => {
     }
     const boletin = rows[0];
 
-    const grupo = await datosGrupo(boletin.grupo_id);
-    const puedeStaff = await puedeGestionarBoletin(req, grupo);
+    const grado = await datosGrado(boletin.grado_id);
+    const puedeStaff = await puedeGestionarBoletin(req, grado);
     const puedeSelfHijo = await _puedeVerEstudiante(req, boletin.estudiante_id);
     if (!puedeStaff && !puedeSelfHijo) {
       return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para descargar este boletín.' });

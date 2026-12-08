@@ -9,32 +9,32 @@ const pool = require('../config/db');
 const { randomUUID } = require('crypto');
 const { crearNotificacion } = require('../services/notificacion.service');
 const { notificarReporte } = require('../services/reporte-update.service');
-const { publicarMensajeSistema } = require('../services/chat-curso.service'); // Ronda F (F5)
+const { publicarMensajeSistema } = require('../services/chat-grado.service'); // Ronda F (F5)
 const {
-  materiaPerteneceAlGrupo,
-  docenteAsignadoEnGrupo,
-  gruposDocenteMateria,
-  gruposActivosEstudianteEnMateria,
-} = require('../utils/materias-curso.util');
+  materiaPerteneceAlGrado,
+  docenteAsignadoEnGrado,
+  gradosDocenteMateria,
+  gradosActivosEstudianteEnMateria,
+} = require('../utils/materias-grado.util');
 
 // Verifica que el docente autenticado dicte esa materia en ese periodo,
-// y devuelve el grupo_id correspondiente (lo necesitamos para validar
+// y devuelve el grado_id correspondiente (lo necesitamos para validar
 // que el estudiante esté matriculado ahí).
-async function obtenerGrupoDeDocente(conn, docenteId, materiaId, periodoId, estudianteId) {
-  const grupos = await gruposDocenteMateria(conn, materiaId, docenteId, periodoId);
-  if (!grupos.length) return null;
+async function obtenerGradoDeDocente(conn, docenteId, materiaId, periodoId, estudianteId) {
+  const grados = await gradosDocenteMateria(conn, materiaId, docenteId, periodoId);
+  if (!grados.length) return null;
   const [matriculas] = await conn.query(
-    `SELECT grupo_id FROM matriculas
+    `SELECT grado_id FROM matriculas
      WHERE estudiante_id = ? AND estado = 'activa'`,
     [estudianteId]
   );
-  return grupos.find(grupoId => matriculas.some(m => m.grupo_id === grupoId)) || null;
+  return grados.find(gradoId => matriculas.some(m => m.grado_id === gradoId)) || null;
 }
 
-async function sumaPesoActual(conn, estudianteId, materiaId, periodoId, excluirNotaId = null) {
-  const params = [estudianteId, materiaId, periodoId];
+async function sumaPesoActual(conn, estudianteId, materiaId, gradoId, periodoId, excluirNotaId = null) {
+  const params = [estudianteId, materiaId, gradoId, periodoId];
   let sql = `SELECT COALESCE(SUM(peso_pct), 0) AS total FROM notas
-             WHERE estudiante_id = ? AND materia_id = ? AND periodo_id = ?`;
+             WHERE estudiante_id = ? AND materia_id = ? AND grado_id = ? AND periodo_id = ?`;
   if (excluirNotaId) {
     sql += ` AND id != ?`;
     params.push(excluirNotaId);
@@ -69,22 +69,22 @@ exports.crear = async (req, res) => {
   try {
     await conn.beginTransaction();
 
-    const grupoId = await obtenerGrupoDeDocente(conn, req.usuario.id, materia_id, periodo_id, estudiante_id);
-    if (!grupoId) {
+    const gradoId = await obtenerGradoDeDocente(conn, req.usuario.id, materia_id, periodo_id, estudiante_id);
+    if (!gradoId) {
       await conn.rollback();
       return res.status(403).json({ ok: false, mensaje: 'No dictas esta materia en este periodo.' });
     }
 
     const [matriculado] = await conn.query(
-      `SELECT id FROM matriculas WHERE estudiante_id = ? AND grupo_id = ? AND estado = 'activa'`,
-      [estudiante_id, grupoId]
+      `SELECT id FROM matriculas WHERE estudiante_id = ? AND grado_id = ? AND estado = 'activa'`,
+      [estudiante_id, gradoId]
     );
     if (!matriculado.length) {
       await conn.rollback();
-      return res.status(404).json({ ok: false, mensaje: 'El estudiante no está matriculado activo en tu grupo.' });
+      return res.status(404).json({ ok: false, mensaje: 'El estudiante no está matriculado activo en tu grado.' });
     }
 
-    const pesoActual = await sumaPesoActual(conn, estudiante_id, materia_id, periodo_id);
+    const pesoActual = await sumaPesoActual(conn, estudiante_id, materia_id, gradoId, periodo_id);
     if (pesoActual + Number(peso_pct) > 100) {
       await conn.rollback();
       return res.status(400).json({
@@ -96,9 +96,9 @@ exports.crear = async (req, res) => {
     const id = randomUUID();
     await conn.query(
       `INSERT INTO notas
-        (id, estudiante_id, materia_id, periodo_id, docente_id, tipo_nota, descripcion, valor, valor_max, peso_pct, fecha_eval, observacion)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_DATE), ?)`,
-      [id, estudiante_id, materia_id, periodo_id, req.usuario.id, tipo_nota, descripcion || null,
+        (id, estudiante_id, materia_id, grado_id, periodo_id, docente_id, tipo_nota, descripcion, valor, valor_max, peso_pct, fecha_eval, observacion)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_DATE), ?)`,
+      [id, estudiante_id, materia_id, gradoId, periodo_id, req.usuario.id, tipo_nota, descripcion || null,
        valor, valor_max || 10.00, peso_pct, fecha_eval || null, observacion || null]
     );
 
@@ -114,9 +114,9 @@ exports.crear = async (req, res) => {
       ref_tabla:    'notas',
     });
 
-    // Chat del curso (Ronda F, F5): aviso de notas publicadas.
+    // Chat del grado (Ronda F, F5): aviso de notas publicadas.
     const [[mat]] = await pool.query(`SELECT nombre FROM materias WHERE id = ? LIMIT 1`, [materia_id]);
-    await publicarMensajeSistema(grupoId, {
+    await publicarMensajeSistema(gradoId, {
       evento: 'nota_publicada',
       texto: `📝 Notas publicadas de ${mat ? mat.nombre : 'la materia'}: "${descripcion || tipo_nota}" (${valor}/${valor_max || 10}).`,
     });
@@ -158,16 +158,15 @@ exports.actualizar = async (req, res) => {
       return res.status(404).json({ ok: false, mensaje: 'Nota no encontrada o no te pertenece.' });
     }
     const nota = notaActual[0];
-    const grupos = await gruposDocenteMateria(conn, nota.materia_id, req.usuario.id, nota.periodo_id);
-    const gruposActivos = await gruposActivosEstudianteEnMateria(conn, nota.estudiante_id, nota.materia_id);
-    if (!grupos.some(grupoId => gruposActivos.includes(grupoId))) {
+    const grados = await gradosDocenteMateria(conn, nota.materia_id, req.usuario.id, nota.periodo_id);
+    if (!grados.includes(nota.grado_id)) {
       await conn.rollback();
-      return res.status(403).json({ ok: false, mensaje: 'Ya no dictas esta materia en el curso activo del estudiante.' });
+      return res.status(403).json({ ok: false, mensaje: 'Ya no dictas esta materia en el grado activo del estudiante.' });
     }
 
     if (peso_pct !== undefined) {
       const { estudiante_id, materia_id, periodo_id } = nota;
-      const pesoActual = await sumaPesoActual(conn, estudiante_id, materia_id, periodo_id, id);
+      const pesoActual = await sumaPesoActual(conn, estudiante_id, materia_id, nota.grado_id, periodo_id, id);
       if (pesoActual + Number(peso_pct) > 100) {
         await conn.rollback();
         return res.status(400).json({
@@ -210,7 +209,7 @@ exports.actualizar = async (req, res) => {
 exports.eliminar = async (req, res) => {
   try {
     const [notas] = await pool.query(
-      `SELECT estudiante_id, materia_id, periodo_id
+      `SELECT estudiante_id, materia_id, grado_id, periodo_id
        FROM notas WHERE id = ? AND docente_id = ?`,
       [req.params.id, req.usuario.id]
     );
@@ -218,10 +217,9 @@ exports.eliminar = async (req, res) => {
       return res.status(404).json({ ok: false, mensaje: 'Nota no encontrada o no te pertenece.' });
     }
     const nota = notas[0];
-    const grupos = await gruposDocenteMateria(pool, nota.materia_id, req.usuario.id, nota.periodo_id);
-    const gruposActivos = await gruposActivosEstudianteEnMateria(pool, nota.estudiante_id, nota.materia_id);
-    if (!grupos.some(grupoId => gruposActivos.includes(grupoId))) {
-      return res.status(403).json({ ok: false, mensaje: 'Ya no dictas esta materia en el curso activo del estudiante.' });
+    const grados = await gradosDocenteMateria(pool, nota.materia_id, req.usuario.id, nota.periodo_id);
+    if (!grados.includes(nota.grado_id)) {
+      return res.status(403).json({ ok: false, mensaje: 'Ya no dictas esta materia en el grado activo del estudiante.' });
     }
     const [result] = await pool.query(
       `DELETE FROM notas WHERE id = ? AND docente_id = ?`,
@@ -246,16 +244,26 @@ exports.eliminar = async (req, res) => {
 // ────────────────────────────────────────────────────────────
 exports.listarPorEstudianteMateria = async (req, res) => {
   const { estudianteId, materiaId } = req.params;
-  const { periodo_id } = req.query;
+  const { periodo_id, grado_id: gradoSolicitado } = req.query;
   const { rol, id: usuarioId } = req.usuario;
 
   try {
     if (rol === 'estudiante' && usuarioId !== estudianteId) {
       return res.status(403).json({ ok: false, mensaje: 'No puedes ver notas de otro estudiante.' });
     }
-    const gruposActivos = await gruposActivosEstudianteEnMateria(pool, estudianteId, materiaId);
-    if ((rol === 'estudiante' || rol === 'acudiente') && !gruposActivos.length) {
-      return res.status(403).json({ ok: false, mensaje: 'El estudiante no tiene matrícula activa en el curso de esta materia.' });
+    const gradosActivos = await gradosActivosEstudianteEnMateria(pool, estudianteId, materiaId);
+    const gradoId = gradoSolicitado || (gradosActivos.length === 1 ? gradosActivos[0] : null);
+    if (!gradoId) {
+      return res.status(400).json({ ok: false, mensaje: 'grado_id es obligatorio para elegir las notas de esta materia.' });
+    }
+    if (!(await materiaPerteneceAlGrado(pool, materiaId, gradoId))) {
+      return res.status(404).json({ ok: false, mensaje: 'La materia no pertenece a ese grado.' });
+    }
+    if ((rol === 'estudiante' || rol === 'acudiente') && !gradosActivos.length) {
+      return res.status(403).json({ ok: false, mensaje: 'El estudiante no tiene matrícula activa en el grado de esta materia.' });
+    }
+    if ((rol === 'estudiante' || rol === 'acudiente') && !gradosActivos.includes(gradoId)) {
+      return res.status(403).json({ ok: false, mensaje: 'El estudiante no está matriculado en ese grado.' });
     }
     if (rol === 'acudiente') {
       const [rel] = await pool.query(
@@ -267,20 +275,15 @@ exports.listarPorEstudianteMateria = async (req, res) => {
       }
     }
     if (rol === 'docente') {
-      const gruposEstudiante = await gruposActivosEstudianteEnMateria(pool, estudianteId, materiaId);
-      let autorizado = false;
-      for (const grupoId of gruposEstudiante) {
-        autorizado = await docenteAsignadoEnGrupo(pool, materiaId, usuarioId, grupoId, periodo_id || null);
-        if (autorizado) break;
-      }
+      const autorizado = await docenteAsignadoEnGrado(pool, materiaId, usuarioId, gradoId, periodo_id || null);
       if (!autorizado) {
         return res.status(403).json({ ok: false, mensaje: 'No dictas esta materia.' });
       }
     }
 
     let sql = `SELECT id, tipo_nota, descripcion, valor, valor_max, peso_pct, fecha_eval, observacion, periodo_id
-               FROM notas WHERE estudiante_id = ? AND materia_id = ?`;
-    const params = [estudianteId, materiaId];
+               FROM notas WHERE estudiante_id = ? AND materia_id = ? AND grado_id = ?`;
+    const params = [estudianteId, materiaId, gradoId];
     if (periodo_id) {
       sql += ` AND periodo_id = ?`;
       params.push(periodo_id);
@@ -308,9 +311,19 @@ exports.promedioEstudiante = async (req, res) => {
     if (rol === 'estudiante' && usuarioId !== estudianteId) {
       return res.status(403).json({ ok: false, mensaje: 'No puedes ver el promedio de otro estudiante.' });
     }
-    const gruposActivos = await gruposActivosEstudianteEnMateria(pool, estudianteId, materiaId);
-    if ((rol === 'estudiante' || rol === 'acudiente') && !gruposActivos.length) {
-      return res.status(403).json({ ok: false, mensaje: 'El estudiante no tiene matrícula activa en el curso de esta materia.' });
+    const gradosActivos = await gradosActivosEstudianteEnMateria(pool, estudianteId, materiaId);
+    const gradoId = req.query.grado_id || (gradosActivos.length === 1 ? gradosActivos[0] : null);
+    if (!gradoId) {
+      return res.status(400).json({ ok: false, mensaje: 'grado_id es obligatorio para elegir el promedio de esta materia.' });
+    }
+    if (!(await materiaPerteneceAlGrado(pool, materiaId, gradoId))) {
+      return res.status(404).json({ ok: false, mensaje: 'La materia no pertenece a ese grado.' });
+    }
+    if ((rol === 'estudiante' || rol === 'acudiente') && !gradosActivos.length) {
+      return res.status(403).json({ ok: false, mensaje: 'El estudiante no tiene matrícula activa en el grado de esta materia.' });
+    }
+    if ((rol === 'estudiante' || rol === 'acudiente') && !gradosActivos.includes(gradoId)) {
+      return res.status(403).json({ ok: false, mensaje: 'El estudiante no está matriculado en ese grado.' });
     }
     if (rol === 'acudiente') {
       const [rel] = await pool.query(
@@ -322,12 +335,7 @@ exports.promedioEstudiante = async (req, res) => {
       }
     }
     if (rol === 'docente') {
-      const gruposEstudiante = await gruposActivosEstudianteEnMateria(pool, estudianteId, materiaId);
-      let autorizado = false;
-      for (const grupoId of gruposEstudiante) {
-        autorizado = await docenteAsignadoEnGrupo(pool, materiaId, usuarioId, grupoId, periodoId);
-        if (autorizado) break;
-      }
+      const autorizado = await docenteAsignadoEnGrado(pool, materiaId, usuarioId, gradoId, periodoId);
       if (!autorizado) {
         return res.status(403).json({ ok: false, mensaje: 'No dictas esta materia para este estudiante.' });
       }
@@ -335,8 +343,8 @@ exports.promedioEstudiante = async (req, res) => {
 
     const [rows] = await pool.query(
       `SELECT valor, valor_max, peso_pct FROM notas
-       WHERE estudiante_id = ? AND materia_id = ? AND periodo_id = ?`,
-      [estudianteId, materiaId, periodoId]
+       WHERE estudiante_id = ? AND materia_id = ? AND grado_id = ? AND periodo_id = ?`,
+      [estudianteId, materiaId, gradoId, periodoId]
     );
     if (!rows.length) {
       return res.json({ ok: true, promedio: null, mensaje: 'Sin notas registradas para ese periodo.' });
@@ -361,36 +369,36 @@ exports.promedioEstudiante = async (req, res) => {
 };
 
 // ────────────────────────────────────────────────────────────
-//  GET /api/notas/promedios-grupo/:grupoId/materia/:materiaId/periodo/:periodoId
-//  admin/superadmin/docente (dueño) — vista de promedios de todo el grupo,
+//  GET /api/notas/promedios-grado/:gradoId/materia/:materiaId/periodo/:periodoId
+//  admin/superadmin/docente (dueño) — vista de promedios de todo el grado,
 //  útil para el reporte de fin de periodo.
 // ────────────────────────────────────────────────────────────
-exports.promediosGrupo = async (req, res) => {
-  const { grupoId, materiaId, periodoId } = req.params;
+exports.promediosGrado = async (req, res) => {
+  const { gradoId, materiaId, periodoId } = req.params;
 
   try {
-    if (!(await materiaPerteneceAlGrupo(pool, materiaId, grupoId))) {
-      return res.status(404).json({ ok: false, mensaje: 'La materia no pertenece a ese curso.' });
+    if (!(await materiaPerteneceAlGrado(pool, materiaId, gradoId))) {
+      return res.status(404).json({ ok: false, mensaje: 'La materia no pertenece a ese grado.' });
     }
     if (req.usuario.rol === 'docente') {
-      if (!(await docenteAsignadoEnGrupo(pool, materiaId, req.usuario.id, grupoId, periodoId))) {
-        return res.status(403).json({ ok: false, mensaje: 'No dictas esta materia en este grupo/periodo.' });
+      if (!(await docenteAsignadoEnGrado(pool, materiaId, req.usuario.id, gradoId, periodoId))) {
+        return res.status(403).json({ ok: false, mensaje: 'No dictas esta materia en este grado/periodo.' });
       }
     }
 
     const [estudiantes] = await pool.query(
       `SELECT u.id, u.nombres, u.apellidos
        FROM matriculas mt JOIN usuarios u ON u.id = mt.estudiante_id
-       WHERE mt.grupo_id = ? AND mt.estado = 'activa'
+       WHERE mt.grado_id = ? AND mt.estado = 'activa'
        ORDER BY u.apellidos, u.nombres`,
-      [grupoId]
+      [gradoId]
     );
 
     const [notas] = await pool.query(
       `SELECT estudiante_id, valor, valor_max, peso_pct FROM notas
-       WHERE materia_id = ? AND periodo_id = ?
-         AND estudiante_id IN (SELECT estudiante_id FROM matriculas WHERE grupo_id = ? AND estado = 'activa')`,
-      [materiaId, periodoId, grupoId]
+       WHERE materia_id = ? AND grado_id = ? AND periodo_id = ?
+         AND estudiante_id IN (SELECT estudiante_id FROM matriculas WHERE grado_id = ? AND estado = 'activa')`,
+      [materiaId, gradoId, periodoId, gradoId]
     );
 
     const acumulado = {};
@@ -414,7 +422,7 @@ exports.promediosGrupo = async (req, res) => {
 
     return res.json({ ok: true, total: resultado.length, promedios: resultado });
   } catch (err) {
-    console.error('promediosGrupo:', err.message);
+    console.error('promediosGrado:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
   }
 };

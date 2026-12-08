@@ -1,7 +1,7 @@
 // ============================================================
 //  reportes.routes.js
 //  Montado en /api/reportes
-//  El permiso fino (docente con acceso al curso del estudiante,
+//  El permiso fino (docente con acceso al grado del estudiante,
 //  estudiante o acudiente sobre su propio expediente) se valida
 //  dentro del controller porque depende de los datos.
 // ============================================================

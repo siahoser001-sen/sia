@@ -80,7 +80,7 @@ exports.agregarDocente = async (req, res) => {
 
 // ── GET /api/docentes (admin) ──────────────────────────────────
 // Lista los docentes activos de la institución. Se usa, entre
-// otras cosas, para el selector de "director de curso".
+// otras cosas, para el selector de "director de grado".
 exports.listarDocentes = async (req, res) => {
   try {
     const [rows] = await pool.query(

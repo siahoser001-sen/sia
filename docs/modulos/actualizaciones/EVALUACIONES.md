@@ -21,7 +21,7 @@ real** dentro de esa plantilla y mantiene **edición manual** por parte del doce
 ## Alcance y no-alcance
 
 **Incluye:**
-- Una **plantilla por materia + periodo** (ya existe: `plan_evaluacion_items`) con
+- Una **plantilla por materia + grado + periodo** (ya existe: `plan_evaluacion_items`) con
   **% de peso**, gestionada por el docente asignado a esa materia o por admin.
 - Cada **ítem de la plantilla** es una "actividad/evaluación" de uno de estos **tipos**:
   - **Manual:** el docente asigna la nota directamente en la hoja.
@@ -47,7 +47,7 @@ recomendación adaptativa automática (módulo `ACTIVIDADES_ADAPTATIVAS` posteri
 
 Reutiliza y amplía lo que **ya existe**:
 
-- `plan_evaluacion_items` (materia_id, periodo_id, nombre, **peso_pct**, orden).
+- `plan_evaluacion_items` (materia_id, grado_id, periodo_id, nombre, **peso_pct**, orden).
 - `notas` con `plan_item_id` + `uq_notas_plan_estudiante` (celda única por ítem+alumno)
   y `hojaCalificacion`/`guardarCelda` en `plan-evaluacion.controller.js`.
 
@@ -60,7 +60,7 @@ resuelve/cuenta cada ítem:
 
 Reglas de negocio:
 - Solo el docente asignado a la materia puede ver y gestionar su plan y calificar sus
-  estudiantes. Ser director del curso no concede acceso a las actividades de la materia.
+  estudiantes. Ser director del grado no concede acceso a las actividades de la materia.
 - La suma de `peso_pct` de la plantilla es **flexible pero no puede superar 100**
   (decisión del usuario, 2026-09-02). El sistema debe impedir que la suma exceda 100.
 - En la hoja de calificación, cada **celda**:
@@ -136,7 +136,7 @@ periodo, derivado de las rúbricas/resultados.
 
 ## 6. Entidades / datos (resumen; a validar con el usuario)
 
-Reutiliza: `materias`, `grupos`, `periodos_academicos`, `plan_evaluacion_items`, `notas`
+Reutiliza: `materias`, `materias_grado`, `grados`, `cursos`, `periodos_academicos`, `plan_evaluacion_items`, `notas`
 (+`plan_item_id`), `tareas`, `entregas_tareas`, `archivos`, `estudiantes_matriculados`,
 `boletines`.
 
@@ -144,7 +144,7 @@ Nuevas propuestas:
 - `competencias` (+ catálogo fijo por migración).
 - `competencia_estudiantes` o ampliar boletín → nivel de logro por competencia/periodo.
 - `banco_preguntas` (por materia), `banco_opciones` (con explicación por opción).
-- `evaluaciones` (materia_id, grupo_id, periodo_id, titulo, tipo_neuro, plantilla/parametros,
+- `evaluaciones` (materia_id, grado_id, periodo_id, titulo, tipo_neuro, plantilla/parametros,
   fecha, vigencia, limite_tiempo, reintentos — decisión abierta §7).
 - `evaluacion_preguntas` (evaluacion_id, pregunta_id OR texto propio, orden, puntos,
   competencia_id, nivel).
@@ -169,7 +169,7 @@ Nuevas propuestas:
       directamente el módulo** (es un tema amplio y se abordará con calma).
 - [ ] ¿`plan_evaluacion_items` nuevo campo: se agrega `tipo` + `evaluacion_id UNIQUE` a la tabla existente (migración 20) — de acuerdo?
 - [ ] El tipo neurocientífico: ¿traes ya el listado de tipos verificados por neurociencia, o lo definimos juntos como primer hito del constructor?
-- [x] El director de curso no gestiona ni consulta el plan de una materia por ser director;
+- [x] El director de grado no gestiona ni consulta el plan de una materia por ser director;
       el acceso docente depende de la asignación a esa materia.
 
 ## 8. Integración
@@ -190,7 +190,7 @@ archivo se valida en cliente hasta 5 MB y puede quitarse/reemplazarse antes de c
 Las notas se consultan con `GET /api/notas/estudiante/:estudianteId/materia/:materiaId`.
 `mis-materias.html` enlaza cada materia a esta vista con el botón
 **Información sobre la materia** (abre el detalle sin forzar la pestaña de notas).
-El pizarrón persiste trazos y textos por materia o curso, carga el historial al entrar
+El pizarrón persiste trazos y textos por materia o grado, carga el historial al entrar
 y sincroniza los cambios por socket; el servidor valida quién puede modificarlo y el
 estudiante lo consulta en solo lectura.
 

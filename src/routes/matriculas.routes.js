@@ -21,24 +21,24 @@ router.get('/promocion/previa', soloRoles('admin', 'superadmin'), promocionCtrl.
 router.post('/promocion',       soloRoles('admin', 'superadmin'), promocionCtrl.ejecutar);
 
 router.post('/',                          soloRoles('admin', 'superadmin'), ctrl.matricular);
-router.get('/grupo/:grupoId',             soloRoles('admin', 'superadmin', 'docente'), ctrl.listarPorGrupo);
-router.get('/grupo/:grupoId/con-acudientes', soloRoles('admin', 'superadmin', 'docente'), ctrl.listarPorGrupoConAcudientes);
+router.get('/grado/:gradoId',             soloRoles('admin', 'superadmin', 'docente'), ctrl.listarPorGrado);
+router.get('/grado/:gradoId/con-acudientes', soloRoles('admin', 'superadmin', 'docente'), ctrl.listarPorGradoConAcudientes);
 router.get('/estudiantes-buscar',         soloRoles('admin', 'superadmin'), ctrl.buscarEstudiantes);
 router.get('/mis-hijos',                  soloRoles('acudiente'), ctrl.misHijos);
-// Matrícula activa del propio estudiante (dashboard → chat del curso).
-router.get('/mi-curso',                   soloRoles('estudiante'), ctrl.miCurso);
+// Matrícula activa del propio estudiante (dashboard → chat del grado).
+router.get('/mi-grado',                   soloRoles('estudiante'), ctrl.miGrado);
 router.get('/estudiante/:estudianteId',   ctrl.obtenerPorEstudiante); // valida rol internamente
 router.put('/:id/retirar',                soloRoles('admin', 'superadmin'), ctrl.retirar);
 router.post('/:id/trasladar',             soloRoles('admin', 'superadmin'), ctrl.trasladar);
 
-// Estudiante ya autenticado, sin curso activo, uniéndose con un código
-// nuevo (cambio de curso) — ver reglas en el controlador.
+// Estudiante ya autenticado, sin grado activo, uniéndose con un código
+// nuevo (cambio de grado) — ver reglas en el controlador.
 router.post('/unirse-clase',              soloRoles('estudiante'), ctrl.unirseAClase);
-// Estudiante ya autenticado revalidando el código de su curso actual
+// Estudiante ya autenticado revalidando el código de su grado actual
 // después de que el director lo regeneró.
 router.post('/:id/revalidar',             soloRoles('estudiante'), ctrl.revalidarCodigo);
 // Eliminar (no solo retirar) por datos mal registrados — bloquea el
-// reingreso con esos mismos datos a ese curso.
+// reingreso con esos mismos datos a ese grado.
 router.delete('/:id/eliminar-estudiante', soloRoles('admin', 'superadmin', 'docente'), ctrl.eliminarEstudiante);
 
 module.exports = router;

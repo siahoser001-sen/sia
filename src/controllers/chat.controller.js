@@ -11,11 +11,11 @@
 //     acudiente) y admin ↔ admin de otra institución: chats 1:1
 //     (tipo 'personal', par canónico para no duplicar).
 //   - docente ↔ estudiantes de sus clases (docentes_materias) o
-//     los grupos que dirige (grupos.director_id). Puede iniciar
+//     los grados que dirige (grados.director_id). Puede iniciar
 //     chat con el admin solo si la institución activó
 //     `permitir_mensajes_abiertos`.
 //   - estudiante ↔ únicamente los docentes que le dictan clase o
-//     su director de curso. No se habla con compañeros ni admin.
+//     su director de grado. No se habla con compañeros ni admin.
 //   - acudiente ↔ únicamente los docentes que le dictan a su
 //     acudido (acudientes_estudiantes + matrícula activa).
 //   - Cualquier participante puede bloquear un chat; solo el que
@@ -30,9 +30,9 @@ const fs = require('fs');
 const path = require('path');
 const asyncHandler = require('../utils/asyncHandler');
 const {
-  condicionMateriaEnGrupo,
-  condicionDocenteEnGrupo,
-} = require('../utils/materias-curso.util');
+  condicionMateriaEnGrado,
+  condicionDocenteEnGrado,
+} = require('../utils/materias-grado.util');
 
 const RAIZ_PROYECTO = path.resolve(__dirname, '../..');
 const CARPETA_CHAT = path.join(RAIZ_PROYECTO, 'storage_privado', 'chat');
@@ -139,27 +139,27 @@ async function participantesChat(chat, excluirId = null) {
   return (await idsParticipantes(chat)).filter(id => id !== excluirId);
 }
 
-function esChatDeGrupo(chat) {
-  return ['curso', 'materia'].includes(chat.tipo)
-    || (!chat.ente_a && !chat.ente_b && Boolean(chat.grupo_id));
+function esChatDeGrado(chat) {
+  return ['grado', 'materia'].includes(chat.tipo)
+    || (!chat.ente_a && !chat.ente_b && Boolean(chat.grado_id));
 }
 
-async function contextoGrupoChat(chat) {
-  if (chat.grupo_id) {
+async function contextoGradoChat(chat) {
+  if (chat.grado_id) {
     return {
-      grupoId: chat.grupo_id,
+      gradoId: chat.grado_id,
       docenteMateriaId: chat.docente_materia_id || null,
       materiaId: chat.materia_id || null,
     };
   }
   if (chat.docente_materia_id) {
     const [rows] = await pool.query(
-      `SELECT grupo_id, materia_id FROM docentes_materias WHERE id = ? LIMIT 1`,
+      `SELECT grado_id, materia_id FROM docentes_materias WHERE id = ? LIMIT 1`,
       [chat.docente_materia_id]
     );
     if (rows.length) {
       return {
-        grupoId: rows[0].grupo_id,
+        gradoId: rows[0].grado_id,
         docenteMateriaId: chat.docente_materia_id,
         materiaId: rows[0].materia_id || null,
       };
@@ -167,12 +167,12 @@ async function contextoGrupoChat(chat) {
   }
   if (chat.materia_id) {
     const [rows] = await pool.query(
-      `SELECT grupo_id, id FROM docentes_materias WHERE materia_id = ? LIMIT 1`,
+      `SELECT grado_id, id FROM docentes_materias WHERE materia_id = ? LIMIT 1`,
       [chat.materia_id]
     );
     if (rows.length) {
       return {
-        grupoId: rows[0].grupo_id,
+        gradoId: rows[0].grado_id,
         docenteMateriaId: rows[0].id,
         materiaId: chat.materia_id,
       };
@@ -181,7 +181,7 @@ async function contextoGrupoChat(chat) {
   return null;
 }
 
-async function usuarioEnGrupo(contexto, usuario) {
+async function usuarioEnGrado(contexto, usuario) {
   const params = [];
   let filtroMateria = '';
   if (contexto.docenteMateriaId) {
@@ -192,7 +192,7 @@ async function usuarioEnGrupo(contexto, usuario) {
     params.push(contexto.materiaId);
   }
   params.push(
-    contexto.grupoId,
+    contexto.gradoId,
     usuario.id,
     usuario.id,
     usuario.id,
@@ -203,14 +203,14 @@ async function usuarioEnGrupo(contexto, usuario) {
   );
   const [rows] = await pool.query(
     `SELECT 1
-       FROM grupos g
-       JOIN grados gr ON gr.id = g.grado_id
+       FROM grados g
+       JOIN cursos gr ON gr.id = g.curso_id
        LEFT JOIN matriculas mt
-         ON mt.grupo_id = g.id AND mt.estado = 'activa'
+         ON mt.grado_id = g.id AND mt.estado = 'activa'
        LEFT JOIN acudientes_estudiantes ae
          ON ae.estudiante_id = mt.estudiante_id
        LEFT JOIN docentes_materias dm
-         ON dm.grupo_id = g.id ${filtroMateria}
+         ON dm.grado_id = g.id ${filtroMateria}
       WHERE g.id = ?
         AND (
           g.director_id = ?
@@ -228,19 +228,19 @@ async function usuarioEnGrupo(contexto, usuario) {
 
 async function esParticipanteChat(chat, usuario) {
   if (esParticipante(chat, usuario)) return true;
-  if (!esChatDeGrupo(chat)) return false;
-  const contexto = await contextoGrupoChat(chat);
+  if (!esChatDeGrado(chat)) return false;
+  const contexto = await contextoGradoChat(chat);
   if (!contexto) return false;
-  return usuarioEnGrupo(contexto, usuario);
+  return usuarioEnGrado(contexto, usuario);
 }
 
 async function salasEventoChat(chat) {
   if (chat.tipo === 'personal' || chat.tipo === 'institucion') {
     return (await idsParticipantes(chat)).map(id => `usuario:${id}`);
   }
-  if (esChatDeGrupo(chat)) {
-    const contexto = await contextoGrupoChat(chat);
-    return contexto ? [`curso:${contexto.grupoId}`] : [];
+  if (esChatDeGrado(chat)) {
+    const contexto = await contextoGradoChat(chat);
+    return contexto ? [`grado:${contexto.gradoId}`] : [];
   }
   return [];
 }
@@ -255,16 +255,16 @@ async function configAbierto(institucionId) {
 }
 
 // ── Matriz de contactos (quiénes aparecen en la búsqueda) ────
-// Estudiante: docentes que le dictan clase o su director de curso.
+// Estudiante: docentes que le dictan clase o su director de grado.
 async function docentesDeEstudiante(estudianteId, like) {
   const [rows] = await pool.query(
     `SELECT DISTINCT u.id, u.nombres, u.apellidos, u.numero_documento,
             MAX(CASE WHEN g.director_id = u.id THEN 1 ELSE 0 END) AS es_director
      FROM matriculas mt
-     JOIN grupos g ON g.id = mt.grupo_id
-     JOIN materias m ON m.activa = TRUE AND ${condicionMateriaEnGrupo('m', 'g.id')}
+     JOIN grados g ON g.id = mt.grado_id
+     JOIN materias m ON m.activa = TRUE AND ${condicionMateriaEnGrado('m', 'g.id')}
      JOIN docentes_materias dm ON dm.materia_id = m.id
-       AND ${condicionDocenteEnGrupo('dm', 'm', 'g.id')}
+       AND ${condicionDocenteEnGrado('dm', 'm', 'g.id')}
      JOIN usuarios u ON u.id = dm.docente_id AND u.rol = 'docente' AND u.activo = TRUE
      WHERE mt.estudiante_id = ? AND mt.estado = 'activa'
        AND (u.nombres LIKE ? OR u.apellidos LIKE ? OR CONCAT(u.nombres, ' ', u.apellidos) LIKE ? OR u.numero_documento LIKE ?)
@@ -272,7 +272,7 @@ async function docentesDeEstudiante(estudianteId, like) {
      UNION
      SELECT DISTINCT u.id, u.nombres, u.apellidos, u.numero_documento, 1 AS es_director
      FROM matriculas mt
-     JOIN grupos g ON g.id = mt.grupo_id
+     JOIN grados g ON g.id = mt.grado_id
      JOIN usuarios u ON u.id = g.director_id AND u.rol = 'docente' AND u.activo = TRUE
      WHERE mt.estudiante_id = ? AND mt.estado = 'activa'
        AND (u.nombres LIKE ? OR u.apellidos LIKE ? OR CONCAT(u.nombres, ' ', u.apellidos) LIKE ? OR u.numero_documento LIKE ?)
@@ -289,10 +289,10 @@ async function docentesDeAcudido(acudienteId, like) {
             MAX(CASE WHEN g.director_id = u.id THEN 1 ELSE 0 END) AS es_director
      FROM acudientes_estudiantes ae
      JOIN matriculas mt ON mt.estudiante_id = ae.estudiante_id AND mt.estado = 'activa'
-     JOIN grupos g ON g.id = mt.grupo_id
-     JOIN materias m ON m.activa = TRUE AND ${condicionMateriaEnGrupo('m', 'g.id')}
+     JOIN grados g ON g.id = mt.grado_id
+     JOIN materias m ON m.activa = TRUE AND ${condicionMateriaEnGrado('m', 'g.id')}
      JOIN docentes_materias dm ON dm.materia_id = m.id
-       AND ${condicionDocenteEnGrupo('dm', 'm', 'g.id')}
+       AND ${condicionDocenteEnGrado('dm', 'm', 'g.id')}
      JOIN usuarios u ON u.id = dm.docente_id AND u.rol = 'docente' AND u.activo = TRUE
      WHERE ae.acudiente_id = ?
        AND (u.nombres LIKE ? OR u.apellidos LIKE ? OR CONCAT(u.nombres, ' ', u.apellidos) LIKE ? OR u.numero_documento LIKE ?)
@@ -301,7 +301,7 @@ async function docentesDeAcudido(acudienteId, like) {
      SELECT DISTINCT u.id, u.nombres, u.apellidos, u.numero_documento, 1 AS es_director
      FROM acudientes_estudiantes ae
      JOIN matriculas mt ON mt.estudiante_id = ae.estudiante_id AND mt.estado = 'activa'
-     JOIN grupos g ON g.id = mt.grupo_id
+     JOIN grados g ON g.id = mt.grado_id
      JOIN usuarios u ON u.id = g.director_id AND u.rol = 'docente' AND u.activo = TRUE
      WHERE ae.acudiente_id = ?
        AND (u.nombres LIKE ? OR u.apellidos LIKE ? OR CONCAT(u.nombres, ' ', u.apellidos) LIKE ? OR u.numero_documento LIKE ?)
@@ -311,19 +311,19 @@ async function docentesDeAcudido(acudienteId, like) {
   return rows;
 }
 
-// Docente: estudiantes de las materias que dicta o de los grupos que dirige.
+// Docente: estudiantes de las materias que dicta o de los grados que dirige.
 async function estudiantesDeDocente(docenteId, like) {
   const [rows] = await pool.query(
     `SELECT DISTINCT u.id, u.nombres, u.apellidos, u.numero_documento
      FROM docentes_materias dm
-     JOIN matriculas mt ON mt.grupo_id = dm.grupo_id AND mt.estado = 'activa'
+     JOIN matriculas mt ON mt.grado_id = dm.grado_id AND mt.estado = 'activa'
      JOIN usuarios u ON u.id = mt.estudiante_id AND u.rol = 'estudiante' AND u.activo = TRUE
      WHERE dm.docente_id = ?
        AND (u.nombres LIKE ? OR u.apellidos LIKE ? OR CONCAT(u.nombres, ' ', u.apellidos) LIKE ? OR u.numero_documento LIKE ?)
      UNION
      SELECT DISTINCT u.id, u.nombres, u.apellidos, u.numero_documento
-     FROM grupos g
-     JOIN matriculas mt ON mt.grupo_id = g.id AND mt.estado = 'activa'
+     FROM grados g
+     JOIN matriculas mt ON mt.grado_id = g.id AND mt.estado = 'activa'
      JOIN usuarios u ON u.id = mt.estudiante_id AND u.rol = 'estudiante' AND u.activo = TRUE
      WHERE g.director_id = ?
        AND (u.nombres LIKE ? OR u.apellidos LIKE ? OR CONCAT(u.nombres, ' ', u.apellidos) LIKE ? OR u.numero_documento LIKE ?)
@@ -338,15 +338,15 @@ async function docenteDictaAlEstudiante(docenteId, estudianteId) {
   const [[{ c }]] = await pool.query(
     `SELECT COUNT(*) AS c FROM (
        SELECT e.id FROM matriculas mt
-       JOIN grupos g ON g.id = mt.grupo_id
-       JOIN materias m ON m.activa = TRUE AND ${condicionMateriaEnGrupo('m', 'g.id')}
+       JOIN grados g ON g.id = mt.grado_id
+       JOIN materias m ON m.activa = TRUE AND ${condicionMateriaEnGrado('m', 'g.id')}
        JOIN docentes_materias dm ON dm.materia_id = m.id
-         AND ${condicionDocenteEnGrupo('dm', 'm', 'g.id')}
+         AND ${condicionDocenteEnGrado('dm', 'm', 'g.id')}
        JOIN usuarios e ON e.id = mt.estudiante_id AND e.activo = TRUE
        WHERE mt.estado = 'activa' AND dm.docente_id = ? AND e.id = ?
        UNION
-       SELECT e.id FROM grupos g
-       JOIN matriculas mt ON mt.grupo_id = g.id AND mt.estado = 'activa'
+       SELECT e.id FROM grados g
+       JOIN matriculas mt ON mt.grado_id = g.id AND mt.estado = 'activa'
        JOIN usuarios e ON e.id = mt.estudiante_id AND e.activo = TRUE
        WHERE g.director_id = ? AND e.id = ?
      ) x`,
@@ -361,16 +361,16 @@ async function docenteDictaAlAcudido(docenteId, acudienteId) {
     `SELECT COUNT(*) AS c FROM (
        SELECT u.id FROM acudientes_estudiantes ae
        JOIN matriculas mt ON mt.estudiante_id = ae.estudiante_id AND mt.estado = 'activa'
-       JOIN grupos g ON g.id = mt.grupo_id
-       JOIN materias m ON m.activa = TRUE AND ${condicionMateriaEnGrupo('m', 'g.id')}
+       JOIN grados g ON g.id = mt.grado_id
+       JOIN materias m ON m.activa = TRUE AND ${condicionMateriaEnGrado('m', 'g.id')}
        JOIN docentes_materias dm ON dm.materia_id = m.id
-         AND ${condicionDocenteEnGrupo('dm', 'm', 'g.id')}
+         AND ${condicionDocenteEnGrado('dm', 'm', 'g.id')}
        JOIN usuarios u ON u.id = dm.docente_id AND u.rol = 'docente' AND u.activo = TRUE
        WHERE ae.acudiente_id = ? AND u.id = ?
        UNION
        SELECT u.id FROM acudientes_estudiantes ae
        JOIN matriculas mt ON mt.estudiante_id = ae.estudiante_id AND mt.estado = 'activa'
-       JOIN grupos g ON g.id = mt.grupo_id
+       JOIN grados g ON g.id = mt.grado_id
        JOIN usuarios u ON u.id = g.director_id AND u.rol = 'docente' AND u.activo = TRUE
        WHERE ae.acudiente_id = ? AND u.id = ?
      ) x`,
@@ -433,12 +433,12 @@ if (me.rol === 'superadmin') {
 
   if (me.rol === 'estudiante') {
     if (t.rol !== 'docente' || t.institucion_id !== me.institucion_id) {
-      return { ok: false, mensaje: 'Solo puedes escribir a tus docentes de curso.' };
+      return { ok: false, mensaje: 'Solo puedes escribir a tus docentes de grado.' };
     }
     const loDicta = await docenteDictaAlEstudiante(enteId, me.id);
     return loDicta
       ? { ok: true }
-      : { ok: false, mensaje: 'Solo puedes escribir a tus docentes de curso.' };
+      : { ok: false, mensaje: 'Solo puedes escribir a tus docentes de grado.' };
   }
 
   if (me.rol === 'acudiente') {
@@ -776,7 +776,7 @@ exports.buscar = asyncHandler(async (req, res) => {
     const rows = await docentesDeEstudiante(me.id, like);
     return responder(rows.map(r => ({
         id: r.id, nombre: `${r.nombres} ${r.apellidos}`,
-        sub: r.es_director ? 'Docente · Director de curso' : 'Docente', tipo: 'personal',
+        sub: r.es_director ? 'Docente · Director de grado' : 'Docente', tipo: 'personal',
       })), 20);
   }
 
@@ -784,7 +784,7 @@ exports.buscar = asyncHandler(async (req, res) => {
     const rows = await docentesDeAcudido(me.id, like);
     return responder(rows.map(r => ({
         id: r.id, nombre: `${r.nombres} ${r.apellidos}`,
-        sub: r.es_director ? 'Docente · Director de curso' : 'Docente', tipo: 'personal',
+        sub: r.es_director ? 'Docente · Director de grado' : 'Docente', tipo: 'personal',
       })), 20);
   }
 
@@ -1086,11 +1086,11 @@ exports.eliminarMensaje = asyncHandler(async (req, res) => {
     `SELECT * FROM chats WHERE id = ? LIMIT 1`,
     [req.params.chatId]
   );
-  // El frontend del chat de curso trabaja con el id del grupo: se acepta
+  // El frontend del chat de grado trabaja con el id del grado: se acepta
   // también ese id para resolver el mismo chat y aplicar la misma regla.
   if (!chats.length) {
     [chats] = await pool.query(
-      `SELECT * FROM chats WHERE grupo_id = ? ORDER BY created_at ASC LIMIT 1`,
+      `SELECT * FROM chats WHERE grado_id = ? ORDER BY created_at ASC LIMIT 1`,
       [req.params.chatId]
     );
   }

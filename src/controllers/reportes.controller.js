@@ -20,12 +20,12 @@
 //
 //  Permisos finos (dependen de los datos, por eso se validan aquí):
 //    • Ver/imprimir: admin/superadmin de la institución, docente con
-//      acceso al curso del estudiante (director del grupo o que dicta
-//      una materia de ese grupo), o el propio estudiante / acudiente
+//      acceso al grado del estudiante (director del grado o que dicta
+//      una materia de ese grado), o el propio estudiante / acudiente
 //      vinculado.
 //    • Gestionar (crear/editar/eliminar compromisos y observaciones):
 //      admin/superadmin de la institución o docente con acceso al
-//      curso del estudiante. Estudiante y acudiente solo leen.
+//      grado del estudiante. Estudiante y acudiente solo leen.
 // ============================================================
 
 const fs = require('fs');
@@ -35,9 +35,9 @@ const PDFDocument = require('pdfkit');
 const pool = require('../config/db');
 const { randomUUID } = require('crypto');
 const {
-  condicionMateriaEnGrupo,
-  condicionDocenteEnGrupo,
-} = require('../utils/materias-curso.util');
+  condicionMateriaEnGrado,
+  condicionDocenteEnGrado,
+} = require('../utils/materias-grado.util');
 const {
   notificarReporte,
   notificarNuevoRegistroReporte,
@@ -56,20 +56,20 @@ async function datosEstudianteBasico(estudianteId) {
   return rows.length ? rows[0] : null;
 }
 
-// Docente con acceso al estudiante: director de su grupo activo o
-// docente que dicta al menos una materia de ese grupo.
+// Docente con acceso al estudiante: director de su grado activo o
+// docente que dicta al menos una materia de ese grado.
 async function accesoDocenteAlEstudiante(req, estudianteId) {
   const [rows] = await pool.query(
     `SELECT 1
-     FROM matriculas mt JOIN grupos g ON g.id = mt.grupo_id
+     FROM matriculas mt JOIN grados g ON g.id = mt.grado_id
      WHERE mt.estudiante_id = ? AND mt.estado = 'activa'
        AND (g.director_id = ?
             OR EXISTS (SELECT 1
                        FROM docentes_materias dm
                        JOIN materias m ON m.id = dm.materia_id
                        WHERE dm.docente_id = ? AND m.activa = TRUE
-                         AND ${condicionDocenteEnGrupo('dm', 'm', 'g.id')}
-                         AND ${condicionMateriaEnGrupo('m', 'g.id')}))
+                         AND ${condicionDocenteEnGrado('dm', 'm', 'g.id')}
+                         AND ${condicionMateriaEnGrado('m', 'g.id')}))
      LIMIT 1`,
     [estudianteId, req.usuario.id, req.usuario.id]
   );
@@ -151,11 +151,11 @@ async function reunirDatosReporte(estudianteId) {
   const institucion = instRows.length ? instRows[0] : { nombre: null, codigo_dane: null, logo_url: null };
 
   const [matriculasRows] = await pool.query(
-    `SELECT mt.id, mt.grupo_id, mt.anio_lectivo, mt.fecha_ingreso, mt.estado,
-            g.nombre AS grupo_nombre, gr.nombre AS grado_nombre
+    `SELECT mt.id, mt.grado_id, mt.anio_lectivo, mt.fecha_ingreso, mt.estado,
+            g.numero AS grado_numero, gr.numero AS curso_numero
      FROM matriculas mt
-     JOIN grupos g ON g.id = mt.grupo_id
-     JOIN grados gr ON gr.id = g.grado_id
+     JOIN grados g ON g.id = mt.grado_id
+     JOIN cursos gr ON gr.id = g.curso_id
      WHERE mt.estudiante_id = ? AND mt.estado = 'activa'
      ORDER BY mt.anio_lectivo DESC
      LIMIT 1`,
@@ -164,13 +164,13 @@ async function reunirDatosReporte(estudianteId) {
   const matricula = matriculasRows.length ? matriculasRows[0] : null;
 
   let director = null;
-  if (matricula && matricula.grupo_id) {
+  if (matricula && matricula.grado_id) {
     const [dirRows] = await pool.query(
       `SELECT u.id, u.nombres, u.apellidos, u.email, u.telefono
-       FROM grupos g
+       FROM grados g
        JOIN usuarios u ON u.id = g.director_id
        WHERE g.id = ?`,
-      [matricula.grupo_id]
+      [matricula.grado_id]
     );
     director = dirRows.length ? dirRows[0] : null;
   }
@@ -179,17 +179,17 @@ async function reunirDatosReporte(estudianteId) {
   const periodo = await datosPeriodo(periodoId);
   const anioLectivo = matricula ? matricula.anio_lectivo : (periodo ? periodo.anio_lectivo : new Date().getFullYear());
 
-  // Materias activas del curso del estudiante, incluidas las vinculadas
-  // mediante materias_curso.
+  // Materias activas del grado del estudiante, incluidas las vinculadas
+  // mediante materias_grado.
   let materias = [];
   if (matricula) {
     const [mRows] = await pool.query(
       `SELECT m.id AS materia_id, m.nombre AS materia_nombre, a.nombre AS area_nombre, a.color_hex
        FROM materias m
        JOIN areas a ON a.id = m.area_id
-       WHERE m.activa = TRUE AND ${condicionMateriaEnGrupo()} AND m.institucion_id = ?
+       WHERE m.activa = TRUE AND ${condicionMateriaEnGrado()} AND m.institucion_id = ?
        ORDER BY a.nombre, m.nombre`,
-      [matricula.grupo_id, matricula.grupo_id, est.institucion_id]
+      [matricula.grado_id, matricula.grado_id, est.institucion_id]
     );
     materias = mRows;
   }
@@ -202,18 +202,18 @@ async function reunirDatosReporte(estudianteId) {
 
     const [nRows] = await pool.query(
       `SELECT materia_id, valor, valor_max, peso_pct FROM notas
-       WHERE estudiante_id = ? AND periodo_id = ?
+       WHERE estudiante_id = ? AND grado_id = ? AND periodo_id = ?
          AND materia_id IN (${inMaterias})`,
-      [estudianteId, periodoId, ...idsMaterias]
+      [estudianteId, matricula.grado_id, periodoId, ...idsMaterias]
     );
     notas = nRows;
 
     const rango = periodo && periodo.fecha_inicio ? [periodo.fecha_inicio, periodo.fecha_fin] : null;
     let sqlFallas = `
       SELECT materia_id, COUNT(*) AS fallas FROM asistencia
-      WHERE estudiante_id = ? AND estado = 'ausente'
+      WHERE estudiante_id = ? AND grado_id = ? AND estado = 'ausente'
         AND materia_id IN (${inMaterias})`;
-    const paramsFallas = [estudianteId, ...idsMaterias];
+    const paramsFallas = [estudianteId, matricula.grado_id, ...idsMaterias];
     if (rango) {
       sqlFallas += ' AND fecha BETWEEN ? AND ?';
       paramsFallas.push(...rango);
@@ -224,8 +224,8 @@ async function reunirDatosReporte(estudianteId) {
 
     let sqlAsis = `
       SELECT estado, COUNT(*) AS total FROM asistencia
-      WHERE estudiante_id = ? AND materia_id IN (${inMaterias})`;
-    const paramsAsis = [estudianteId, ...idsMaterias];
+      WHERE estudiante_id = ? AND grado_id = ? AND materia_id IN (${inMaterias})`;
+    const paramsAsis = [estudianteId, matricula.grado_id, ...idsMaterias];
     if (rango) {
       sqlAsis += ' AND fecha BETWEEN ? AND ?';
       paramsAsis.push(...rango);
@@ -288,9 +288,9 @@ async function reunirDatosReporte(estudianteId) {
     institucion,
     matricula: matricula
       ? {
-          grupo_id: matricula.grupo_id,
-          grupo_nombre: matricula.grupo_nombre,
-          grado_nombre: matricula.grado_nombre,
+          grado_id: matricula.grado_id,
+          grado_numero: matricula.grado_numero,
+          curso_numero: matricula.curso_numero,
           anio_lectivo: matricula.anio_lectivo,
           fecha_ingreso: matricula.fecha_ingreso,
         }
@@ -480,7 +480,7 @@ function parseContenido(json) {
 // ────────────────────────────────────────────────────────────
 //  GET /api/reportes/estudiante/:estudianteId
 //  Página 1 del reporte: datos + resumen académico (materias del
-//  curso con promedio y fallas en el periodo activo), asistencia,
+//  grado con promedio y fallas en el periodo activo), asistencia,
 //  acudiente principal y conteos de compromisos/observaciones.
 // ────────────────────────────────────────────────────────────
 exports.obtenerReporte = async (req, res) => {
@@ -549,7 +549,7 @@ exports.crearCompromiso = async (req, res) => {
     const ctx = await prepararContexto(req, estudianteId);
     if (ctx.error) return res.status(ctx.error.status).json({ ok: false, mensaje: ctx.error.mensaje });
     if (!ctx.puedeGestionar) {
-      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al curso puede registrar compromisos.' });
+      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al grado puede registrar compromisos.' });
     }
 
     const { motivo, observacion, compromiso, fecha_compromiso, fecha_limite } = req.body;
@@ -599,7 +599,7 @@ exports.actualizarCompromiso = async (req, res) => {
     const ctx = await prepararContexto(req, estudianteId);
     if (ctx.error) return res.status(ctx.error.status).json({ ok: false, mensaje: ctx.error.mensaje });
     if (!ctx.puedeGestionar) {
-      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al curso puede editar compromisos.' });
+      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al grado puede editar compromisos.' });
     }
 
     const [existRows] = await pool.query(
@@ -653,7 +653,7 @@ exports.eliminarCompromiso = async (req, res) => {
     const ctx = await prepararContexto(req, estudianteId);
     if (ctx.error) return res.status(ctx.error.status).json({ ok: false, mensaje: ctx.error.mensaje });
     if (!ctx.puedeGestionar) {
-      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al curso puede eliminar compromisos.' });
+      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al grado puede eliminar compromisos.' });
     }
     await pool.query(
       `DELETE FROM reporte_compromisos WHERE id = ? AND estudiante_id = ?`,
@@ -691,7 +691,7 @@ exports.crearObservacion = async (req, res) => {
     const ctx = await prepararContexto(req, estudianteId);
     if (ctx.error) return res.status(ctx.error.status).json({ ok: false, mensaje: ctx.error.mensaje });
     if (!ctx.puedeGestionar) {
-      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al curso puede registrar observaciones.' });
+      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al grado puede registrar observaciones.' });
     }
 
     const { tipo, observacion } = req.body;
@@ -734,7 +734,7 @@ exports.actualizarObservacion = async (req, res) => {
     const ctx = await prepararContexto(req, estudianteId);
     if (ctx.error) return res.status(ctx.error.status).json({ ok: false, mensaje: ctx.error.mensaje });
     if (!ctx.puedeGestionar) {
-      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al curso puede editar observaciones.' });
+      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al grado puede editar observaciones.' });
     }
 
     const [existRows] = await pool.query(
@@ -782,7 +782,7 @@ exports.eliminarObservacion = async (req, res) => {
     const ctx = await prepararContexto(req, estudianteId);
     if (ctx.error) return res.status(ctx.error.status).json({ ok: false, mensaje: ctx.error.mensaje });
     if (!ctx.puedeGestionar) {
-      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al curso puede eliminar observaciones.' });
+      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al grado puede eliminar observaciones.' });
     }
     await pool.query(
       `DELETE FROM reporte_observaciones WHERE id = ? AND estudiante_id = ?`,
@@ -848,7 +848,7 @@ exports.crearPagina = async (req, res) => {
     const ctx = await prepararContexto(req, estudianteId);
     if (ctx.error) return res.status(ctx.error.status).json({ ok: false, mensaje: ctx.error.mensaje });
     if (!ctx.puedeGestionar) {
-      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al curso puede administrar páginas personalizadas.' });
+      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al grado puede administrar páginas personalizadas.' });
     }
 
     const titulo = String(req.body.titulo || '').trim().slice(0, 120);
@@ -884,7 +884,7 @@ exports.actualizarPagina = async (req, res) => {
     const ctx = await prepararContexto(req, estudianteId);
     if (ctx.error) return res.status(ctx.error.status).json({ ok: false, mensaje: ctx.error.mensaje });
     if (!ctx.puedeGestionar) {
-      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al curso puede administrar páginas personalizadas.' });
+      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al grado puede administrar páginas personalizadas.' });
     }
 
     const exist = await consultarPagina(estudianteId, id);
@@ -927,7 +927,7 @@ exports.eliminarPagina = async (req, res) => {
     const ctx = await prepararContexto(req, estudianteId);
     if (ctx.error) return res.status(ctx.error.status).json({ ok: false, mensaje: ctx.error.mensaje });
     if (!ctx.puedeGestionar) {
-      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al curso puede administrar páginas personalizadas.' });
+      return res.status(403).json({ ok: false, mensaje: 'Solo el admin o un docente con acceso al grado puede administrar páginas personalizadas.' });
     }
     await pool.query(
       `DELETE FROM reporte_paginas_personalizadas WHERE id = ? AND estudiante_id = ?`,
@@ -969,7 +969,7 @@ function pdfEncabezado(doc, datos) {
   doc.font('Helvetica').fontSize(9).fillColor('#4b5563')
     .text(
       `${e.nombres} ${e.apellidos} · ${e.tipo_documento || ''} ${e.numero_documento || ''}` +
-      (m ? ` · ${m.grado_nombre} ${m.grupo_nombre}` : ''),
+      (m ? ` · ${m.curso_numero} ${m.grado_numero}` : ''),
       { align: 'center' }
     );
   doc.moveDown(0.5);
@@ -996,10 +996,10 @@ function pdfTabla(doc, headers, filas) {
 
   doc.rect(PDF_CONTENIDO_X, y, PDF_CONTENIDO_ANCHO, altoHeader).fill('#f3f4f6');
   doc.font('Helvetica-Bold').fontSize(9).fillColor('#6b7280');
-  let xCursor = PDF_CONTENIDO_X;
+  let xGrador = PDF_CONTENIDO_X;
   for (const h of headers) {
-    doc.text(h.label, xCursor, y + 6, { width: h.w, align: h.align || 'left' });
-    xCursor += h.w;
+    doc.text(h.label, xGrador, y + 6, { width: h.w, align: h.align || 'left' });
+    xGrador += h.w;
   }
   y += altoHeader;
   doc.moveTo(PDF_CONTENIDO_X, y).lineTo(PDF_CONTENIDO_DER, y).lineWidth(1).strokeColor('#d1d5db').stroke();
@@ -1009,13 +1009,13 @@ function pdfTabla(doc, headers, filas) {
   for (const fila of filas) {
     let alto = 16;
     const celdas = [];
-    xCursor = PDF_CONTENIDO_X;
+    xGrador = PDF_CONTENIDO_X;
     headers.forEach((h, idx) => {
       const txt = String(fila[idx] !== null && fila[idx] !== undefined ? fila[idx] : '—');
       const altoTxt = doc.heightOfString(txt, { width: h.w });
       if (altoTxt > alto) alto = altoTxt;
-      celdas.push({ txt, x: xCursor, w: h.w, align: h.align || 'left' });
-      xCursor += h.w;
+      celdas.push({ txt, x: xGrador, w: h.w, align: h.align || 'left' });
+      xGrador += h.w;
     });
     celdas.forEach(c => doc.text(c.txt, c.x, y, { width: c.w, align: c.align }));
     y += alto + 4;
@@ -1045,12 +1045,12 @@ function pdfSeccion1(doc, datos) {
   pdfCampo(doc, 'Documento', `${e.tipo_documento || ''} ${e.numero_documento || ''}`);
   pdfCampo(doc, 'Fecha de nacimiento', fechaTexto(e.fecha_nacimiento));
   pdfCampo(doc, 'Género', generoTexto(e.genero));
-  pdfCampo(doc, 'Matrícula', m ? `Año ${m.anio_lectivo} · ${m.grado_nombre} ${m.grupo_nombre} (desde ${fechaTexto(m.fecha_ingreso)})` : 'Sin matrícula activa');
+  pdfCampo(doc, 'Matrícula', m ? `Año ${m.anio_lectivo} · ${m.curso_numero} ${m.grado_numero} (desde ${fechaTexto(m.fecha_ingreso)})` : 'Sin matrícula activa');
   if (datos.director) {
     const d = datos.director;
-    pdfCampo(doc, 'Director de curso', `${d.nombres || ''} ${d.apellidos || ''}${d.telefono ? ` · ${d.telefono}` : ''}`.trim() || '—');
+    pdfCampo(doc, 'Director de grado', `${d.nombres || ''} ${d.apellidos || ''}${d.telefono ? ` · ${d.telefono}` : ''}`.trim() || '—');
   } else {
-    pdfCampo(doc, 'Director de curso', m ? 'No definido' : '—');
+    pdfCampo(doc, 'Director de grado', m ? 'No definido' : '—');
   }
   pdfCampo(doc, 'Correo', e.email || '—');
   pdfCampo(doc, 'Teléfono', e.telefono || '—');
@@ -1065,7 +1065,7 @@ function pdfSeccion1(doc, datos) {
     String(x.fallas),
   ]);
   if (!filas.length) {
-    pdfCampo(doc, 'Materias', m ? 'Sin materias para este curso.' : 'El estudiante no tiene matrícula activa.');
+    pdfCampo(doc, 'Materias', m ? 'Sin materias para este grado.' : 'El estudiante no tiene matrícula activa.');
   } else {
     pdfTabla(doc, [
       { label: 'Área', w: 170 }, { label: 'Materia', w: 192 },
@@ -1371,7 +1371,7 @@ function wordMembretes(datos, pila) {
     <div class="mi-nombre">${escHtml(datos.institucion.nombre || 'Institución')}</div>
     ${datos.institucion.codigo_dane ? `<div class="mi-dane">DANE: ${escHtml(datos.institucion.codigo_dane)}</div>` : ''}
     <div class="mi-titulo">REPORTE ESTUDIANTIL</div>
-    <div class="mi-sub">${escHtml(e.nombres)} ${escHtml(e.apellidos)} · ${escHtml(e.tipo_documento || '')} ${escHtml(e.numero_documento || '')}${m ? ` · ${escHtml(m.grado_nombre)} ${escHtml(m.grupo_nombre)}` : ''}</div>
+    <div class="mi-sub">${escHtml(e.nombres)} ${escHtml(e.apellidos)} · ${escHtml(e.tipo_documento || '')} ${escHtml(e.numero_documento || '')}${m ? ` · ${escHtml(m.curso_numero)} ${escHtml(m.grado_numero)}` : ''}</div>
     ${pila}</div>`;
 }
 
@@ -1385,12 +1385,12 @@ function wordSeccion1(datos) {
   html += wordCampo('Documento', `${e.tipo_documento || ''} ${e.numero_documento || ''}`);
   html += wordCampo('Fecha de nacimiento', fechaTexto(e.fecha_nacimiento));
   html += wordCampo('Género', generoTexto(e.genero));
-  html += wordCampo('Matrícula', m ? `Año ${m.anio_lectivo} · ${m.grado_nombre} ${m.grupo_nombre} (desde ${fechaTexto(m.fecha_ingreso)})` : 'Sin matrícula activa');
+  html += wordCampo('Matrícula', m ? `Año ${m.anio_lectivo} · ${m.curso_numero} ${m.grado_numero} (desde ${fechaTexto(m.fecha_ingreso)})` : 'Sin matrícula activa');
   if (datos.director) {
     const d = datos.director;
-    html += wordCampo('Director de curso', `${d.nombres || ''} ${d.apellidos || ''}${d.telefono ? ` · ${d.telefono}` : ''}`.trim() || '—');
+    html += wordCampo('Director de grado', `${d.nombres || ''} ${d.apellidos || ''}${d.telefono ? ` · ${d.telefono}` : ''}`.trim() || '—');
   } else {
-    html += wordCampo('Director de curso', m ? 'No definido' : '—');
+    html += wordCampo('Director de grado', m ? 'No definido' : '—');
   }
   html += wordCampo('Correo', e.email || '—');
   html += wordCampo('Teléfono', e.telefono || '—');
@@ -1399,7 +1399,7 @@ function wordSeccion1(datos) {
 
   html += `<h2>2. Resumen académico — ${escHtml(datos.periodo.descripcion)}</h2>`;
   if (!datos.materias.length) {
-    html += `<p class="sin">${m ? 'Sin materias para este curso.' : 'El estudiante no tiene matrícula activa.'}</p>`;
+    html += `<p class="sin">${m ? 'Sin materias para este grado.' : 'El estudiante no tiene matrícula activa.'}</p>`;
   } else {
     html += '<table><thead><tr><th>Área</th><th>Materia</th><th class="c">Promedio</th><th class="c">Fallas</th></tr></thead><tbody>';
     for (const x of datos.materias) {
@@ -1677,11 +1677,11 @@ async function datosInstitucionCompleta(institucionId) {
 
 async function matriculaActivaEstudiante(estudianteId) {
   const [rows] = await pool.query(
-    `SELECT mt.grupo_id, mt.anio_lectivo, mt.fecha_ingreso,
-            g.nombre AS grupo_nombre, gr.nombre AS grado_nombre
+    `SELECT mt.grado_id, mt.anio_lectivo, mt.fecha_ingreso,
+            g.numero AS grado_numero, gr.numero AS curso_numero
      FROM matriculas mt
-     JOIN grupos g ON g.id = mt.grupo_id
-     JOIN grados gr ON gr.id = g.grado_id
+     JOIN grados g ON g.id = mt.grado_id
+     JOIN cursos gr ON gr.id = g.curso_id
      WHERE mt.estudiante_id = ? AND mt.estado = 'activa'
      ORDER BY mt.anio_lectivo DESC
      LIMIT 1`,
@@ -1794,7 +1794,7 @@ function generarPdfCertificado(d) {
 
   if (d.tipo === 'estudio') {
     const m = d.matricula;
-    cuerpo(doc, `El (la) suscrito(a) ${d.firma.nombre}, ${d.firma.cargo}, de ${i.nombre}, certifica que ${e.nombres} ${e.apellidos}, identificado(a) con ${e.tipo_documento} No. ${e.numero_documento}, se encuentra matriculado(a) y cursando ${m ? `${m.grado_nombre} ${m.grupo_nombre}` : 'un grado de esta institución'} en el año lectivo ${d.anioLectivo}${m && m.fecha_ingreso ? `, con fecha de ingreso ${fechaTexto(m.fecha_ingreso)}` : ''}.`);
+    cuerpo(doc, `El (la) suscrito(a) ${d.firma.nombre}, ${d.firma.cargo}, de ${i.nombre}, certifica que ${e.nombres} ${e.apellidos}, identificado(a) con ${e.tipo_documento} No. ${e.numero_documento}, se encuentra matriculado(a) y cursando ${m ? `${m.curso_numero} ${m.grado_numero}` : 'un curso de esta institución'} en el año lectivo ${d.anioLectivo}${m && m.fecha_ingreso ? `, con fecha de ingreso ${fechaTexto(m.fecha_ingreso)}` : ''}.`);
     cuerpo(doc, 'La presente constancia se expide a solicitud del interesado(a) para los fines que considere pertinentes.');
   } else if (d.tipo === 'notas') {
     cuerpo(doc, `El (la) suscrito(a) ${d.firma.nombre}, ${d.firma.cargo}, de ${i.nombre}, certifica que ${e.nombres} ${e.apellidos}, identificado(a) con ${e.tipo_documento} No. ${e.numero_documento}, obtuvo durante el periodo ${d.periodo.nombre} del año lectivo ${d.periodo.anio_lectivo} los siguientes resultados académicos:`);
@@ -1868,16 +1868,16 @@ function generarPdfCertificado(d) {
 
 // Detalle de notas por materia y periodo (para el certificado de notas).
 // materiabas: [{ materia_id, materia_nombre }] (en el orden que se pintan).
-async function detalleNotasPorMateria(estudianteId, materiabas, periodoId) {
+async function detalleNotasPorMateria(estudianteId, gradoId, materiabas, periodoId) {
   const idsMaterias = materiabas.map(m => m.materia_id);
   if (!idsMaterias.length || !periodoId) return { materias: [], tiposNota: [] };
   const inM = idsMaterias.map(() => '?').join(', ');
   const [rows] = await pool.query(
     `SELECT n.materia_id, n.tipo_nota, n.valor, n.valor_max, n.peso_pct, m.nombre AS materia_nombre
      FROM notas n JOIN materias m ON m.id = n.materia_id
-     WHERE n.estudiante_id = ? AND n.periodo_id = ? AND n.materia_id IN (${inM})
+     WHERE n.estudiante_id = ? AND n.grado_id = ? AND n.periodo_id = ? AND n.materia_id IN (${inM})
      ORDER BY n.materia_id, n.tipo_nota, n.created_at, n.id`,
-    [estudianteId, periodoId, ...idsMaterias]
+    [estudianteId, gradoId, periodoId, ...idsMaterias]
   );
   const porMateria = {};
   const tiposOrden = [];
@@ -1982,8 +1982,8 @@ exports.certificado = async (req, res) => {
     if (!institucion) return res.status(404).json({ ok: false, mensaje: 'La institución del estudiante no existe.' });
 
     let detalle = { materias: [], tiposNota: [] };
-    if (tipo === 'notas') {
-      detalle = await detalleNotasPorMateria(estudianteId,
+    if (tipo === 'notas' && datos.matricula) {
+      detalle = await detalleNotasPorMateria(estudianteId, datos.matricula.grado_id,
         datos.materias.map(x => ({ materia_id: x.materia_id, materia_nombre: x.materia_nombre })),
         datos.periodo.id);
     }
@@ -2024,9 +2024,9 @@ exports.certificado = async (req, res) => {
       const archivoId = randomUUID();
       await conn.query(
         `INSERT INTO archivos
-           (id, subido_por, tipo, nombre_original, nombre_storage, ruta_storage, mime_type, tamanio_bytes, es_publico, ref_grupo_id, descripcion)
+           (id, subido_por, tipo, nombre_original, nombre_storage, ruta_storage, mime_type, tamanio_bytes, es_publico, ref_grado_id, descripcion)
          VALUES (?, ?, 'certificado', ?, ?, ?, 'application/pdf', ?, 0, ?, ?)`,
-        [archivoId, req.usuario.id, nombreOriginal, nombreStorage, `/storage/certificados/${nombreStorage}`, pdfBuffer.length, matricula ? matricula.grupo_id : null, descripcionArchivo]
+        [archivoId, req.usuario.id, nombreOriginal, nombreStorage, `/storage/certificados/${nombreStorage}`, pdfBuffer.length, matricula ? matricula.grado_id : null, descripcionArchivo]
       );
 
       const certificadoId = randomUUID();

@@ -36,7 +36,6 @@
   html[data-ui-motion="1"] *,html[data-ui-motion="1"] *::before,html[data-ui-motion="1"] *::after{animation:none !important;transition:none !important}
   html[data-ui-density="1"] .main{padding-top:0.6rem;gap:0.7rem}
   html[data-ui-density="1"] .topbar{padding-top:0.5rem;padding-bottom:0.5rem}
-  html[data-ui-density="1"] .sidebar{padding-top:0.8rem;padding-bottom:0.8rem}
   html[data-ui-density="1"] th,html[data-ui-density="1"] td{padding-top:0.2rem !important;padding-bottom:0.2rem !important}
   html[data-ui-density="1"] .modal{padding:1.25rem !important}
   html[data-ui-density="1"] .card-header{margin-bottom:0.5rem}
@@ -52,7 +51,7 @@
   html[data-ui-radius="0"]{--r-sm:3px;--r-md:6px;--r-lg:10px;--r-xl:14px}
   html[data-ui-radius="2"]{--r-sm:10px;--r-md:18px;--r-lg:26px;--r-xl:36px}
   </style>
-  <style>html.shell .sidebar{display:none}html.shell .topbar{display:flex;background:transparent;border:0;box-shadow:none;padding:0 0 0.6rem;justify-content:flex-end;align-items:center}html.shell .topbar>:first-child{display:none}html.shell .main{margin-left:0;padding:1rem;min-height:100vh}html.shell .btn[title="Ajustes y personalización"]{display:none}html.shell #btnFondo{display:none}html.shell .btn[title="Notificaciones"]{display:none}html.shell .btn[onclick="cerrarSesion()"]{display:none}html.shell .sia-fondo{display:none}</style>
+  <style>html.shell .topbar{display:flex;background:transparent;border:0;box-shadow:none;padding:0 0 0.6rem;justify-content:flex-end;align-items:center}html.shell .topbar>:first-child{display:none}html.shell .main{margin-left:0;padding:1rem;min-height:100vh}html.shell .btn[title="Ajustes y personalización"]{display:none}html.shell #btnFondo{display:none}html.shell .btn[title="Notificaciones"]{display:none}html.shell .btn[onclick="cerrarSesion()"]{display:none}html.shell .sia-fondo{display:none}</style>
   <script>if(/[?&]shell=1/.test(location.search))document.documentElement.className+=' shell';</script>
 <style>
   /* SIA · Ajustes y personalización (overlay en todas las páginas) */
@@ -365,57 +364,6 @@ var miniFondos = '';
       background: linear-gradient(135deg, rgba(8,16,50,0.62) 0%, rgba(25,8,60,0.50) 50%, rgba(5,28,72,0.58) 100%);
     }
 
-    /* SIDEBAR */
-    .sidebar {
-      position: fixed; top: 0; left: 0; bottom: 0; width: 230px; z-index: 100;
-      display: flex; flex-direction: column; padding: 1.5rem 1rem;
-      background: var(--sidebar-bg);
-      backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
-      border-right: 1px solid var(--glass-border);
-    }
-    .sidebar-logo { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem; margin-bottom: 2rem; }
-    .sidebar-logo img { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 0 8px rgba(147,197,253,0.5)); }
-    .logo-fallback {
-      width: 38px; height: 38px; border-radius: 10px;
-      background: linear-gradient(135deg,var(--blue),var(--purple));
-      display: flex; align-items: center; justify-content: center;
-      font-family: var(--font-d); font-weight: 800; font-size: 17px; color: white;
-    }
-    .logo-txt .sigla {
-      font-family: var(--font-d); font-size: 1.5rem; font-weight: 800;
-      background: linear-gradient(135deg, var(--blue-light), #C4B5FD);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-    }
-    .logo-txt .rol { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.10em; text-transform: uppercase; color: var(--text-3); }
-
-    .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-    .nav-section { font-size: 0.60rem; font-weight: 700; letter-spacing: 0.10em; text-transform: uppercase; color: var(--text-3); padding: 1rem 0.6rem 0.4rem; }
-    .nav-item {
-      display: flex; align-items: center; gap: 0.65rem; padding: 0.6rem 0.75rem;
-      border-radius: var(--r-md); font-size: 0.84rem; font-weight: 500; color: var(--text-2);
-      cursor: pointer; text-decoration: none; transition: background 150ms, color 150ms;
-    }
-    .nav-item:hover { background: var(--glass-bg); color: var(--text-1); }
-    .nav-item.activo { background: rgba(59,130,246,0.22); color: var(--blue-light); border: 1px solid rgba(59,130,246,0.30); }
-    .nav-icon { width: 16px; height: 16px; flex-shrink: 0; }
-
-    .sidebar-profile {
-      margin-top: auto; border-top: 1px solid var(--glass-border);
-      display: flex; align-items: center; gap: 0.65rem;
-      padding: 0.75rem 0.5rem; border-radius: var(--r-md); cursor: pointer; transition: background 150ms;
-    }
-    .sidebar-profile:hover { background: var(--glass-bg); }
-    .avatar-sm {
-      width: 34px; height: 34px; border-radius: var(--r-full);
-      border: 2px solid var(--glass-border); background: rgba(59,130,246,0.25);
-      display: flex; align-items: center; justify-content: center;
-      font-family: var(--font-d); font-weight: 700; font-size: 13px; color: var(--blue-light);
-      flex-shrink: 0; overflow: hidden;
-    }
-    .avatar-sm img { width: 100%; height: 100%; object-fit: cover; }
-    .profile-name { font-size: 0.82rem; font-weight: 600; color: var(--text-1); }
-    .profile-role { font-size: 0.68rem; color: var(--text-3); }
-
     /* MAIN */
     .main { position: relative; z-index: 1; margin-left: 230px; min-height: 100vh; padding: 1.75rem 2rem; display: flex; flex-direction: column; gap: 1.25rem; }
 
@@ -491,16 +439,16 @@ var miniFondos = '';
     .ani { animation: fadeUp 350ms ease both; }
 
     @media (max-width: 900px) {
-      .sidebar { display: none; }
       .main { margin-left: 0; padding: 1rem; }
       .grid-2, .grid-3 { grid-template-columns: 1fr; }
     }
   </style>
   <script src="sia-sesion.js"></script>
   <script src="sia-utils.js"></script>
+  <link rel="stylesheet" href="css/sidebar.css">
 </head>
 <body>
-
+<script src="js/sidebar.js"></script>
 <script src="sia-ui.js"></script>
 <div class="sia-fondo" id="siaFondo"></div>
 
@@ -523,7 +471,7 @@ var miniFondos = '';
     <div style="padding:1.25rem 1.4rem 0.75rem;border-bottom:1px solid var(--glass-border);display:flex;align-items:center;justify-content:space-between;gap:0.8rem;flex-wrap:wrap">
       <div>
         <div style="font-family:var(--font-d);font-size:1rem;font-weight:700">Mis materias</div>
-        <div id="materiasCurso" style="font-size:0.82rem;color:var(--blue-light);font-weight:700;margin-top:3px">Cargando tu curso...</div>
+        <div id="materiasGrado" style="font-size:0.82rem;color:var(--blue-light);font-weight:700;margin-top:3px">Cargando tu grado...</div>
       </div>
       <button type="button" class="btn btn-ghost btn-sm" onclick="abrirInfoMateria()">Información sobre la materia</button>
     </div>
@@ -561,22 +509,22 @@ const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${t
 
 /* MIS MATERIAS (rol estudiante) */
 let MIS_MATERIAS = [];
-let CURSO_ESTUDIANTE = null;
+let GRADO_ESTUDIANTE = null;
 
 async function cargarMaterias() {
   try {
-    const [resMaterias, resCurso] = await Promise.all([
+    const [resMaterias, resGrado] = await Promise.all([
       fetch(`${API}/api/clases/mis-materias-estudiante`, { headers }),
-      fetch(`${API}/api/matriculas/mi-curso`, { headers }),
+      fetch(`${API}/api/matriculas/mi-grado`, { headers }),
     ]);
-    const [dataMaterias, dataCurso] = await Promise.all([resMaterias.json(), resCurso.json()]);
+    const [dataMaterias, dataGrado] = await Promise.all([resMaterias.json(), resGrado.json()]);
     if (dataMaterias.ok && Array.isArray(dataMaterias.materias)) MIS_MATERIAS = dataMaterias.materias;
-    if (dataCurso.ok) CURSO_ESTUDIANTE = dataCurso.matricula;
+    if (dataGrado.ok) GRADO_ESTUDIANTE = dataGrado.matricula;
     if (window.SIA_UI) {
       const materia = MIS_MATERIAS.find(item => item.materia_id);
       window.SIA_UI.setContext({
         materiaId: materia && materia.materia_id,
-        cursoId: CURSO_ESTUDIANTE && CURSO_ESTUDIANTE.grupo_id
+        gradoId: GRADO_ESTUDIANTE && GRADO_ESTUDIANTE.grado_id
       });
     }
   } catch (err) {
@@ -598,14 +546,14 @@ function abrirInfoMateriaDe(materiaId) {
   irAlTop(`materia-estudiante.html?materia=${encodeURIComponent(materiaId)}`);
 }
 
-/* Abre el tablero propio del curso: el curso se trata como una materia
+/* Abre el tablero propio del grado: el grado se trata como una materia
    más (materia=0) y el estudiante solo puede verlo. */
-function abrirTableroCurso() {
-  if (!CURSO_ESTUDIANTE || !CURSO_ESTUDIANTE.grupo_id) {
-    alert('Todavía no tienes un curso activo.');
+function abrirTableroGrado() {
+  if (!GRADO_ESTUDIANTE || !GRADO_ESTUDIANTE.grado_id) {
+    alert('Todavía no tienes un grado activo.');
     return;
   }
-  const destino = `pizarron.html?grupo=${encodeURIComponent(CURSO_ESTUDIANTE.grupo_id)}&materia=0&modo=ver`;
+  const destino = `pizarron.html?grado=${encodeURIComponent(GRADO_ESTUDIANTE.grado_id)}&materia=0&modo=ver`;
   // Sin "noopener": la pestaña nueva hereda la sesión (sessionStorage).
   window.open(destino, '_blank');
 }
@@ -621,15 +569,15 @@ function abrirInfoMateria() {
     vistas[clave] = true;
     unicas.push(clave);
   }
-  if (!unicas.length && CURSO_ESTUDIANTE && CURSO_ESTUDIANTE.grupo_id) {
-    irAlTop(`materia-estudiante.html?curso=${encodeURIComponent(CURSO_ESTUDIANTE.grupo_id)}`);
+  if (!unicas.length && GRADO_ESTUDIANTE && GRADO_ESTUDIANTE.grado_id) {
+    irAlTop(`materia-estudiante.html?grado=${encodeURIComponent(GRADO_ESTUDIANTE.grado_id)}`);
     return;
   }
   if (!unicas.length) {
     alert('Todavía no tienes materias para consultar.');
     return;
   }
-  if (unicas.length === 1 && !CURSO_ESTUDIANTE) {
+  if (unicas.length === 1 && !GRADO_ESTUDIANTE) {
     abrirInfoMateriaDe(unicas[0]);
     return;
   }
@@ -644,37 +592,37 @@ function abrirInfoMateria() {
 
 function renderMaterias() {
   const lista = document.getElementById('listaMaterias');
-  const curso = document.getElementById('materiasCurso');
-  const contextoCurso = MIS_MATERIAS[0] || CURSO_ESTUDIANTE;
-  const nomCurso = contextoCurso
-    ? [contextoCurso.grado, contextoCurso.grupo].filter(Boolean).join(' ')
+  const grado = document.getElementById('materiasGrado');
+  const contextoGrado = MIS_MATERIAS[0] || GRADO_ESTUDIANTE;
+  const nomGrado = contextoGrado
+    ? `Curso ${contextoGrado.curso} · Grado ${contextoGrado.grado} (${contextoGrado.curso}${contextoGrado.grado})`
     : '';
   const totalMaterias = new Set(MIS_MATERIAS.map(m => m.materia_id || m.materia)).size
-    + (CURSO_ESTUDIANTE ? 1 : 0);
-  if (curso) {
-    curso.textContent = (nomCurso ? `Curso actual: ${nomCurso} · ` : 'Sin curso activo · ')
+    + (GRADO_ESTUDIANTE ? 1 : 0);
+  if (grado) {
+    grado.textContent = (nomGrado ? `${nomGrado} · ` : 'Sin grado activo · ')
       + `${totalMaterias} materia${totalMaterias === 1 ? '' : 's'}`;
   }
-  const tarjetaCurso = CURSO_ESTUDIANTE && CURSO_ESTUDIANTE.grupo_id
+  const tarjetaGrado = GRADO_ESTUDIANTE && GRADO_ESTUDIANTE.grado_id
     ? `<div class="materia-card ani">
         <div>
-          <div class="materia-nombre">Curso ${nomCurso || ''}</div>
-          <div class="materia-docente">Actividades, asistencia, notas, información y compañeros del curso</div>
+          <div class="materia-nombre">Grado ${nomGrado || ''}</div>
+          <div class="materia-docente">Actividades, asistencia, notas, información y compañeros del grado</div>
         </div>
         <div class="materia-actions">
-          <button type="button" class="btn btn-primary btn-sm" onclick="abrirTableroCurso()">
-            Tablero del curso
+          <button type="button" class="btn btn-primary btn-sm" onclick="abrirTableroGrado()">
+            Tablero del grado
           </button>
           <button type="button" class="btn btn-ghost btn-sm"
-            onclick="irAlTop('materia-estudiante.html?curso=${encodeURIComponent(CURSO_ESTUDIANTE.grupo_id)}')">
-            Información del curso
+            onclick="irAlTop('materia-estudiante.html?grado=${encodeURIComponent(GRADO_ESTUDIANTE.grado_id)}')">
+            Información del grado
           </button>
         </div>
       </div>`
     : '';
   if (!MIS_MATERIAS.length) {
-    lista.innerHTML = tarjetaCurso
-      || '<div class="empty">Todavía no tienes materias asignadas ni un curso activo.</div>';
+    lista.innerHTML = tarjetaGrado
+      || '<div class="empty">Todavía no tienes materias asignadas ni un grado activo.</div>';
     return;
   }
 
@@ -688,7 +636,7 @@ function renderMaterias() {
     if (!fila.vistos[m.docente_id]) { fila.vistos[m.docente_id] = true; fila.docentes.push(m); }
   }
 
-  lista.innerHTML = tarjetaCurso + porMateria.map((mat, i) => {
+  lista.innerHTML = tarjetaGrado + porMateria.map((mat, i) => {
     const docentes = mat.docentes.map(m => m.docente_id
       ? `<button type="button" onclick="SIAVerDocente('${m.docente_id}')" title="Ver perfil del docente" style="background:none;border:0;color:var(--blue-light,#93C5FD);cursor:pointer;font:inherit;padding:0;font-weight:700">${m.docente}</button>`
       : `<strong>${m.docente || 'Docente por asignar'}</strong>`).join(', ');

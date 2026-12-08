@@ -117,8 +117,8 @@
     border-radius: 12px; padding: 0.7rem 1rem; margin: 1.1rem 0 0;
   }
   .descargar .dl-t { font-size: 0.85rem; font-weight: 700; color: var(--text-2); }
-  .dl-grupo { display: flex; align-items: center; gap: 6px; }
-  .dl-grupo .dl-nombre {
+  .dl-grado { display: flex; align-items: center; gap: 6px; }
+  .dl-grado .dl-nombre {
     font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
     color: var(--text-3); min-width: 40px;
   }
@@ -149,7 +149,7 @@
   }
   #dlModal h3 { margin: 0 0 0.3rem; font-size: 1.1rem; font-weight: 800; color: #111827; }
   #dlModal .dlm-sub { margin: 0 0 1rem; color: #6b7280; font-size: 0.84rem; line-height: 1.5; }
-  #dlModal .dlm-grupo { margin-bottom: 0.9rem; }
+  #dlModal .dlm-grado { margin-bottom: 0.9rem; }
   #dlModal .dlm-t {
     font-size: 0.72rem; font-weight: 800; text-transform: uppercase;
     letter-spacing: 0.04em; color: #6b7280; margin-bottom: 0.3rem;
@@ -417,14 +417,14 @@
     <div id="reporteWrap" style="display:none">
       <div class="descargar">
         <span class="dl-t">Descargar o imprimir:</span>
-        <div class="dl-grupo">
+        <div class="dl-grado">
           <span class="dl-nombre">PDF</span>
           <button class="dl-btn" onclick="descargarReporte('pdf','1')">Página 1</button>
           <button class="dl-btn" onclick="descargarReporte('pdf','2')">Página 2</button>
           <button class="dl-btn" onclick="descargarReporte('pdf','3')">Página 3</button>
           <button class="dl-btn todas" onclick="abrirSelectorDescarga()">Descargar…</button>
         </div>
-        <div class="dl-grupo">
+        <div class="dl-grado">
           <span class="dl-nombre">Word</span>
           <button class="dl-btn" onclick="descargarReporte('word','1')">Página 1</button>
           <button class="dl-btn" onclick="descargarReporte('word','2')">Página 2</button>
@@ -433,7 +433,7 @@
         </div>
         <button class="dl-btn" onclick="window.print()" title="Imprime la página que estás viendo">Imprimir</button>
         <button class="dl-btn todas" onclick="descargarInformeAnual()" title="Promedio anual de todo el año lectivo (PDF)">Informe anual</button>
-        <div class="dl-grupo" id="dlPersonalizadas" style="display:none"></div>
+        <div class="dl-grado" id="dlPersonalizadas" style="display:none"></div>
       </div>
 
       <div class="tabs">
@@ -465,7 +465,7 @@
           <div id="h1FotoInicial" class="foto-inicial">?</div>
           <div>
             <div class="fn" id="h1EstudianteNombre">—</div>
-            <div class="fd" id="h1GradoGrupo">—</div>
+            <div class="fd" id="h1GradoGrado">—</div>
             <div><span class="chip" id="h1Periodo">—</span></div>
           </div>
         </div>
@@ -476,7 +476,7 @@
           <div class="celda"><div class="lbl">Fecha de nacimiento</div><div class="val" id="dNacimiento">—</div></div>
           <div class="celda"><div class="lbl">Género</div><div class="val" id="dGenero">—</div></div>
           <div class="celda"><div class="lbl">Matrícula</div><div class="val" id="dMatricula">—</div></div>
-          <div class="celda"><div class="lbl">Director de curso</div><div class="val" id="dDirector">—</div></div>
+          <div class="celda"><div class="lbl">Director de grado</div><div class="val" id="dDirector">—</div></div>
           <div class="celda"><div class="lbl">Teléfono</div><div class="val" id="dTelefono">—</div></div>
           <div class="celda"><div class="lbl">Correo</div><div class="val" id="dEmail">—</div></div>
           <div class="celda"><div class="lbl">Dirección</div><div class="val" id="dDireccion">—</div></div>
@@ -525,7 +525,7 @@
 
         <div id="notaGestion2" class="nota-gestion" style="display:none">
           Estás en modo <b>solo lectura</b>: como estudiante o acudiente puedes consultar el
-          reporte, pero solo el admin o un docente del curso puede registrar compromisos.
+          reporte, pero solo el admin o un docente del grado puede registrar compromisos.
         </div>
 
         <div id="formCompromisoWrap" style="display:none">
@@ -612,7 +612,7 @@
 
         <div id="notaGestion4" class="nota-gestion" style="display:none">
           Estás en modo <b>solo lectura</b>: puedes consultar las páginas, pero solo el
-          admin o un docente del curso puede editarlas.
+          admin o un docente del grado puede editarlas.
         </div>
 
         <div id="paginasWrap"></div>
@@ -632,14 +632,14 @@
 
         <div id="notaGestion5" class="nota-gestion" style="display:none">
           Estás en modo <b>solo lectura</b>: puedes descargar los certificados ya
-          expedidos, pero solo el admin o un docente del curso puede generarlos.
+          expedidos, pero solo el admin o un docente del grado puede generarlos.
         </div>
 
         <div id="certAcciones" style="display:none">
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:0.4rem">
             <div class="item">
               <div class="motivo">Constancia de estudio</div>
-              <div class="cuerpo">Certifica que el estudiante cursa el grado actual en el año lectivo.</div>
+              <div class="cuerpo">Certifica que el estudiante cursa el curso actual en el año lectivo.</div>
               <div class="acciones">
                 <button class="btn-xs btn-xs-cumplir" onclick="generarCertificado('estudio')">Expedir PDF</button>
               </div>
@@ -859,7 +859,7 @@
     function dlOpcionesGuion() {
       var c = listaCompromisosCache, o = listaObservacionesCache;
       var html = '';
-      html += '<div class="dlm-grupo"><div class="dlm-t">Páginas del reporte</div>' +
+      html += '<div class="dlm-grado"><div class="dlm-t">Páginas del reporte</div>' +
         '<label class="dlm-item"><input type="checkbox" data-ref="1" checked /> Datos y resumen</label>' +
         '<label class="dlm-item"><input type="checkbox" data-ref="2" checked /> Compromisos <span class="dlm-sub2">(' + c.length + ')</span></label>' +
         '<label class="dlm-item"><input type="checkbox" data-ref="3" checked /> Observaciones <span class="dlm-sub2">(' + o.length + ')</span></label>';
@@ -870,13 +870,13 @@
       }
       html += '</div>';
       if (c.length) {
-        html += '<div class="dlm-grupo"><div class="dlm-t">Compromisos (hoja individual)</div>' +
+        html += '<div class="dlm-grado"><div class="dlm-t">Compromisos (hoja individual)</div>' +
           c.map(function (x) {
             return '<label class="dlm-item"><input type="checkbox" data-ref="c:' + x.id + '" /> ' + esc(x.motivo) + '</label>';
           }).join('') + '</div>';
       }
       if (o.length) {
-        html += '<div class="dlm-grupo"><div class="dlm-t">Observaciones (hoja individual)</div>' +
+        html += '<div class="dlm-grado"><div class="dlm-t">Observaciones (hoja individual)</div>' +
           o.map(function (x) {
             var t = { academica: 'Académica', comportamiento: 'Comportamiento', positiva: 'Positiva', general: 'General' }[x.tipo] || x.tipo;
             return '<label class="dlm-item"><input type="checkbox" data-ref="o:' + x.id + '" /> ' + esc(t) + ' · ' + esc((x.observacion || '').slice(0, 60)) + '</label>';
@@ -998,7 +998,7 @@
     };
 
     // D8: informe anual (todo el año, combina el snapshot de D7).
-    // Lo genera el docente/admin del curso o el propio estudiante/acudiente.
+    // Lo genera el docente/admin del grado o el propio estudiante/acudiente.
     window.descargarInformeAnual = function () {
       if (!estudianteIdActual) return;
       api('/api/boletines/estudiante/' + encodeURIComponent(estudianteIdActual) + '/generar-anual', {
@@ -1512,8 +1512,11 @@
       // ficha del estudiante
       var nombreCompleto = e.nombres + ' ' + e.apellidos;
       document.getElementById('h1EstudianteNombre').textContent = nombreCompleto;
-      var gradoGrupo = m ? (m.grado_nombre + ' · ' + m.grupo_nombre) : 'Sin matrícula activa';
-      document.getElementById('h1GradoGrupo').textContent = gradoGrupo;
+      var codigoGrado = m ? (m.curso_numero + m.grado_numero) : '';
+      var cursoGrado = m
+        ? ('Curso ' + m.curso_numero + ' · Grado ' + m.grado_numero + ' (' + codigoGrado + ')')
+        : 'Sin matrícula activa';
+      document.getElementById('h1GradoGrado').textContent = cursoGrado;
       document.getElementById('h1Periodo').textContent = 'Periodo: ' + (r.periodo.descripcion || '—');
 
       var foto = e.foto_url;
@@ -1529,7 +1532,9 @@
       document.getElementById('dNacimiento').textContent = fmtFecha(e.fecha_nacimiento);
       var genero = { 'M': 'Masculino', 'F': 'Femenino', 'O': 'Otro' }[e.genero] || e.genero || '—';
       document.getElementById('dGenero').textContent = genero;
-      document.getElementById('dMatricula').textContent = m ? ('Año ' + m.anio_lectivo + ' · ' + (m.grado_nombre || '') + ' ' + (m.grupo_nombre || '')) : 'Sin matrícula activa';
+      document.getElementById('dMatricula').textContent = m
+        ? ('Año ' + m.anio_lectivo + ' · Curso ' + (m.curso_numero || '') + ' · Grado ' + (m.grado_numero || '') + ' (' + codigoGrado + ')')
+        : 'Sin matrícula activa';
       var dir = r.director;
       document.getElementById('dDirector').textContent = dir ? ((dir.nombres || '') + ' ' + (dir.apellidos || '')).trim() || '—' : (m ? 'No definido' : '—');
       document.getElementById('dTelefono').textContent = e.telefono || '—';
@@ -1541,7 +1546,7 @@
       document.getElementById('rPeriodo').textContent = r.periodo.descripcion || '';
       var tb = document.getElementById('tbodyMaterias');
       if (!r.materias.length) {
-        tb.innerHTML = '<tr><td colspan="4" class="vacio">' + (m ? 'Sin materias para este curso.' : 'El estudiante no tiene matrícula activa.') + '</td></tr>';
+        tb.innerHTML = '<tr><td colspan="4" class="vacio">' + (m ? 'Sin materias para este grado.' : 'El estudiante no tiene matrícula activa.') + '</td></tr>';
       } else {
         tb.innerHTML = r.materias.map(function (x) {
           var pro = x.promedio !== null ? x.promedio.toFixed(2) : '—';
@@ -1755,7 +1760,7 @@
           var sel = document.getElementById('selHijo');
           sel.innerHTML = hijos.map(function (h) {
             return '<option value="' + h.estudiante_id + '">' + esc(h.nombres) + ' ' + esc(h.apellidos) +
-              (h.grado ? ' · ' + esc(h.grado) : '') + (h.grupo ? ' ' + esc(h.grupo) : '') + '</option>';
+              (h.curso ? ' · ' + esc(h.curso) : '') + (h.grado ? ' ' + esc(h.grado) : '') + '</option>';
           }).join('');
           document.getElementById('selectorHijo').style.display = '';
           sel.addEventListener('change', function () {

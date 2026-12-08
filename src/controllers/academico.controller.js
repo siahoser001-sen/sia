@@ -1,20 +1,20 @@
 // ============================================================
 //  academico.controller.js — MySQL
-//  CRUD de grados, grupos y materias.
+//  CRUD de cursos, grados y materias.
 //  Todo está limitado a la institución del admin autenticado
 //  (req.usuario.institucion_id viene del JWT).
 // ============================================================
 
 const pool = require('../config/db');
 const {
-  condicionMateriaEnGrupo,
-  condicionDocenteEnGrupo,
-  condicionDocenteDictaMateriaEnGrupo,
-  condicionDocentePerteneceAlGrupo,
-  parametrosDocentePerteneceAlGrupo,
-  parametrosMateriaEnGrupo,
-  docentePerteneceAlGrupo,
-} = require('../utils/materias-curso.util');
+  condicionMateriaEnGrado,
+  condicionDocenteEnGrado,
+  condicionDocenteDictaMateriaEnGrado,
+  condicionDocentePerteneceAlGrado,
+  parametrosDocentePerteneceAlGrado,
+  parametrosMateriaEnGrado,
+  docentePerteneceAlGrado,
+} = require('../utils/materias-grado.util');
 const { randomUUID, randomBytes } = require('crypto');
 const { obtenerCiclo } = require('../utils/ciclo.util');
 
@@ -70,141 +70,54 @@ exports.crearArea = async (req, res) => {
 };
 
 // ────────────────────────────────────────────────────────────
-//  GRADOS
+//  CURSOS: niveles numéricos de una institución
 // ────────────────────────────────────────────────────────────
 
-// GET /api/academico/grados
-exports.listarGrados = async (req, res) => {
-  try {
-    const [rows] = await pool.query(
-      `SELECT id, nombre, nivel, orden, activo
-       FROM grados
-       WHERE institucion_id = ?
-       ORDER BY orden ASC`,
-      [req.usuario.institucion_id]
-    );
-    return res.json({ ok: true, total: rows.length, grados: rows });
-  } catch (err) {
-    console.error('listarGrados:', err.message);
-    return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
-  }
-};
-
-// POST /api/academico/grados
-exports.crearGrado = async (req, res) => {
-  const { nombre, nivel, orden } = req.body;
-
-  if (!nombre || !nivel || orden === undefined) {
-    return res.status(400).json({ ok: false, mensaje: 'Nombre, nivel y orden son obligatorios.' });
-  }
-  if (!['preescolar', 'primaria', 'secundaria'].includes(nivel)) {
-    return res.status(400).json({ ok: false, mensaje: 'Nivel inválido. Usa: preescolar, primaria o secundaria.' });
-  }
-
-  try {
-    const id = randomUUID();
-    await pool.query(
-      `INSERT INTO grados (id, institucion_id, nombre, nivel, orden)
-       VALUES (?, ?, ?, ?, ?)`,
-      [id, req.usuario.institucion_id, nombre.trim(), nivel, orden]
-    );
-    return res.status(201).json({ ok: true, mensaje: 'Grado creado.', id });
-  } catch (err) {
-    if (err.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ ok: false, mensaje: 'Ya existe un grado con ese nombre en tu institución.' });
-    }
-    console.error('crearGrado:', err.message);
-    return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
-  }
-};
-
-// PUT /api/academico/grados/:id
-exports.actualizarGrado = async (req, res) => {
-  const { nombre, nivel, orden, activo } = req.body;
-
-  try {
-    const [result] = await pool.query(
-      `UPDATE grados
-       SET nombre = COALESCE(?, nombre),
-           nivel  = COALESCE(?, nivel),
-           orden  = COALESCE(?, orden),
-           activo = COALESCE(?, activo)
-       WHERE id = ? AND institucion_id = ?`,
-      [nombre, nivel, orden, activo, req.params.id, req.usuario.institucion_id]
-    );
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado.' });
-    }
-    return res.json({ ok: true, mensaje: 'Grado actualizado.' });
-  } catch (err) {
-    console.error('actualizarGrado:', err.message);
-    return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
-  }
-};
-
-// DELETE /api/academico/grados/:id  → soft delete (activo = false)
-exports.eliminarGrado = async (req, res) => {
-  try {
-    const [result] = await pool.query(
-      `UPDATE grados SET activo = FALSE WHERE id = ? AND institucion_id = ?`,
-      [req.params.id, req.usuario.institucion_id]
-    );
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado.' });
-    }
-    return res.json({ ok: true, mensaje: 'Grado desactivado.' });
-  } catch (err) {
-    console.error('eliminarGrado:', err.message);
-    return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
-  }
-};
-
-// ────────────────────────────────────────────────────────────
-//  CURSOS (atajo: crea/lista grado+grupo como un solo código,
-//  ej. "601" = grado 6, grupo 01. "1102" = grado 11, grupo 02.
-//  Por debajo sigue usando las tablas grados/grupos de siempre;
-//  esto es solo una forma más simple de crearlos desde el panel.)
-// ────────────────────────────────────────────────────────────
-
-function nivelPorGrado(numGrado) {
-  if (numGrado === 0) return 'preescolar';
-  if (numGrado >= 1 && numGrado <= 5) return 'primaria';
-  return 'secundaria'; // 6 a 11
-}
-
-// Interpreta "601" -> {grado:'6', grupo:'01'} ; "1102" -> {grado:'11', grupo:'02'}
-function parsearCodigoCurso(codigo) {
-  const c = String(codigo || '').trim();
-  if (!/^\d{3,4}$/.test(c)) return null;
-
-  const digitosGrado = c.length === 4 ? 2 : 1;
-  const gradoNum  = c.slice(0, digitosGrado);
-  const grupoNum  = c.slice(digitosGrado);
-  if (grupoNum.length !== 2) return null;
-
-  return { gradoNombre: String(Number(gradoNum)), grupoNombre: grupoNum };
-}
-
-// GET /api/academico/cursos
 exports.listarCursos = async (req, res) => {
   try {
     const [rows] = await pool.query(
-      `SELECT g.id AS grupo_id, g.activo, g.capacidad_max,
-              gr.id AS grado_id, gr.nombre AS grado_nombre, g.nombre AS grupo_nombre,
-              g.director_id,
+      `SELECT c.id AS curso_id, c.numero AS curso_numero, c.activo AS curso_activo,
+              g.id AS grado_id, g.numero AS grado_numero, g.capacidad_max,
+              g.activo AS grado_activo, g.director_id, g.codigo_matricula, g.codigo_activo,
+              CASE WHEN g.id IS NULL THEN NULL
+                   ELSE CONCAT(c.numero, LPAD(g.numero, 2, '0')) END AS codigo,
+              (SELECT COUNT(*) FROM matriculas mt
+               WHERE mt.grado_id = g.id AND mt.estado = 'activa') AS total_estudiantes,
               CASE WHEN g.director_id IS NOT NULL
                    THEN CONCAT(d.nombres, ' ', d.apellidos) END AS director_nombre
-       FROM grupos g
-       JOIN grados gr ON gr.id = g.grado_id
+       FROM cursos c
+       LEFT JOIN grados g ON g.curso_id = c.id
        LEFT JOIN usuarios d ON d.id = g.director_id
-       WHERE gr.institucion_id = ?
-       ORDER BY gr.orden ASC, g.nombre ASC`,
+       WHERE c.institucion_id = ?
+       ORDER BY c.numero ASC, g.numero ASC`,
       [req.usuario.institucion_id]
     );
-    const cursos = rows.map(r => ({
-      ...r,
-      codigo: `${r.grado_nombre}${r.grupo_nombre}`,
-    }));
+    const cursosPorId = new Map();
+    for (const row of rows) {
+      if (!cursosPorId.has(row.curso_id)) {
+        cursosPorId.set(row.curso_id, {
+          id: row.curso_id,
+          numero: row.curso_numero,
+          activo: row.curso_activo,
+          grados: [],
+        });
+      }
+      if (row.grado_id) {
+        cursosPorId.get(row.curso_id).grados.push({
+          id: row.grado_id,
+          numero: row.grado_numero,
+          codigo: row.codigo,
+          capacidad_max: row.capacidad_max,
+          activo: row.grado_activo,
+          director_id: row.director_id,
+          director_nombre: row.director_nombre,
+          codigo_matricula: row.codigo_matricula,
+          codigo_activo: row.codigo_activo,
+          total_estudiantes: row.total_estudiantes,
+        });
+      }
+    }
+    const cursos = [...cursosPorId.values()];
     return res.json({ ok: true, total: cursos.length, cursos });
   } catch (err) {
     console.error('listarCursos:', err.message);
@@ -212,327 +125,376 @@ exports.listarCursos = async (req, res) => {
   }
 };
 
-// POST /api/academico/cursos  { codigo: "601" }
-exports.crearCursoRapido = async (req, res) => {
-  const { codigo } = req.body;
-  const parsed = parsearCodigoCurso(codigo);
-  if (!parsed) {
-    return res.status(400).json({ ok: false, mensaje: 'Escribe el curso como número: 601, 402, 303 (o 1001, 1102 para 10° y 11°).' });
+exports.crearCurso = async (req, res) => {
+  const numero = Number(req.body.numero);
+  const numeroPrimerGrado = String(req.body.numero_primer_grado || '').trim().padStart(2, '0');
+  if (!Number.isInteger(numero) || numero < 1 || numero > 99) {
+    return res.status(400).json({ ok: false, mensaje: 'El número del curso debe ser un entero entre 1 y 99.' });
   }
-  const { gradoNombre, grupoNombre } = parsed;
-  const institucionId = req.usuario.institucion_id;
-  if (!institucionId) {
-    return res.status(400).json({
-      ok: false,
-      mensaje: 'Tu cuenta no tiene una institución asociada, así que no se puede crear el curso. Si eres superadmin, esta acción se hace desde la sesión del administrador del colegio.'
-    });
+  if (!/^\d{2}$/.test(numeroPrimerGrado) || Number(numeroPrimerGrado) < 1) {
+    return res.status(400).json({ ok: false, mensaje: 'numero_primer_grado debe estar entre 01 y 99.' });
   }
   const conn = await pool.getConnection();
-
+  let transaccionAbierta = false;
   try {
     await conn.beginTransaction();
-
-    // Busca el grado o lo crea si no existe todavía
-    let [grado] = await conn.query(
-      `SELECT id FROM grados WHERE institucion_id = ? AND nombre = ?`,
-      [institucionId, gradoNombre]
-    );
-    let gradoId;
-    if (grado.length) {
-      gradoId = grado[0].id;
-    } else {
-      gradoId = randomUUID();
-      await conn.query(
-        `INSERT INTO grados (id, institucion_id, nombre, nivel, orden) VALUES (?, ?, ?, ?, ?)`,
-        [gradoId, institucionId, gradoNombre, nivelPorGrado(Number(gradoNombre)), Number(gradoNombre)]
-      );
-    }
-
-    // Verifica que el curso (grado+grupo) no exista ya para el año vigente
-    const [existente] = await conn.query(
-      `SELECT id FROM grupos WHERE grado_id = ? AND nombre = ? AND anio_lectivo = ?`,
-      [gradoId, grupoNombre, new Date().getFullYear()]
-    );
-    if (existente.length) {
-      await conn.rollback();
-      return res.status(409).json({ ok: false, mensaje: `El curso ${gradoNombre}${grupoNombre} ya existe.` });
-    }
-
-    const grupoId = randomUUID();
+    transaccionAbierta = true;
+    const cursoId = randomUUID();
+    const gradoId = randomUUID();
     await conn.query(
-      `INSERT INTO grupos (id, grado_id, nombre, capacidad_max, anio_lectivo) VALUES (?, ?, ?, 35, ?)`,
-      [grupoId, gradoId, grupoNombre, new Date().getFullYear()]
+      `INSERT INTO cursos (id, institucion_id, numero) VALUES (?, ?, ?)`,
+      [cursoId, req.usuario.institucion_id, numero]
     );
-
+    await conn.query(
+      `INSERT INTO grados (id, curso_id, numero) VALUES (?, ?, ?)`,
+      [gradoId, cursoId, numeroPrimerGrado]
+    );
     await conn.commit();
-    return res.status(201).json({ ok: true, mensaje: 'Curso creado.', grupo_id: grupoId, codigo: `${gradoNombre}${grupoNombre}` });
+    transaccionAbierta = false;
+    return res.status(201).json({
+      ok: true,
+      mensaje: 'Curso y primer grado creados.',
+      id: cursoId,
+      numero,
+      grado: {
+        id: gradoId,
+        numero: numeroPrimerGrado,
+        codigo: `${numero}${numeroPrimerGrado}`,
+      },
+    });
   } catch (err) {
-    await conn.rollback();
-    console.error('crearCursoRapido:', err.message);
+    if (transaccionAbierta) await conn.rollback();
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ ok: false, mensaje: 'Ese curso ya existe en tu institución.' });
+    }
+    console.error('crearCurso:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
   } finally {
     conn.release();
   }
 };
 
-// ────────────────────────────────────────────────────────────
-//  GRUPOS
-// ────────────────────────────────────────────────────────────
-
-// GET /api/academico/grupos?grado_id=...
-exports.listarGrupos = async (req, res) => {
-  const { grado_id } = req.query;
-
-  try {
-    // Solo grupos de grados que pertenecen a la institución del admin
-    let sql = `
-      SELECT g.id, g.nombre, g.capacidad_max, g.activo, g.grado_id, g.anio_lectivo,
-             gr.nombre AS grado_nombre,
-             g.director_id,
-             CASE WHEN g.director_id IS NOT NULL
-                  THEN CONCAT(d.nombres, ' ', d.apellidos) END AS director_nombre
-      FROM grupos g
-      JOIN grados gr ON gr.id = g.grado_id
-      LEFT JOIN usuarios d ON d.id = g.director_id
-      WHERE gr.institucion_id = ?
-    `;
-    const params = [req.usuario.institucion_id];
-
-    if (grado_id) {
-      sql += ` AND g.grado_id = ?`;
-      params.push(grado_id);
-    }
-    sql += ` ORDER BY gr.orden ASC, g.nombre ASC`;
-
-    const [rows] = await pool.query(sql, params);
-    return res.json({ ok: true, total: rows.length, grupos: rows });
-  } catch (err) {
-    console.error('listarGrupos:', err.message);
-    return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
+exports.actualizarCurso = async (req, res) => {
+  const numero = req.body.numero === undefined ? null : Number(req.body.numero);
+  const activo = req.body.activo;
+  if (numero === null && activo === undefined) {
+    return res.status(400).json({ ok: false, mensaje: 'Indica numero o activo para actualizar el curso.' });
   }
-};
-
-// POST /api/academico/grupos
-exports.crearGrupo = async (req, res) => {
-  const { grado_id, nombre, capacidad_max } = req.body;
-
-  if (!grado_id || !nombre) {
-    return res.status(400).json({ ok: false, mensaje: 'grado_id y nombre son obligatorios.' });
+  if (numero !== null && (!Number.isInteger(numero) || numero < 1 || numero > 99)) {
+    return res.status(400).json({ ok: false, mensaje: 'El número del curso debe ser un entero entre 1 y 99.' });
   }
-
+  if (activo !== undefined && typeof activo !== 'boolean') {
+    return res.status(400).json({ ok: false, mensaje: 'activo debe ser true o false.' });
+  }
   try {
-    // Verificar que el grado pertenece a la institución del admin
-    const [grado] = await pool.query(
-      `SELECT id FROM grados WHERE id = ? AND institucion_id = ?`,
-      [grado_id, req.usuario.institucion_id]
+    const [existente] = await pool.query(
+      `SELECT id FROM cursos WHERE id = ? AND institucion_id = ?`,
+      [req.params.id, req.usuario.institucion_id]
     );
-    if (!grado.length) {
-      return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado en tu institución.' });
-    }
-
-    const id = randomUUID();
+    if (!existente.length) return res.status(404).json({ ok: false, mensaje: 'Curso no encontrado.' });
     await pool.query(
-      `INSERT INTO grupos (id, grado_id, nombre, capacidad_max, anio_lectivo)
-       VALUES (?, ?, ?, ?, ?)`,
-      [id, grado_id, nombre.trim().toUpperCase(), capacidad_max || 35, new Date().getFullYear()]
+      `UPDATE cursos
+       SET numero = COALESCE(?, numero), activo = COALESCE(?, activo)
+       WHERE id = ? AND institucion_id = ?`,
+      [numero, activo, req.params.id, req.usuario.institucion_id]
     );
-    return res.status(201).json({ ok: true, mensaje: 'Grupo creado.', id });
-  } catch (err) {
-    if (err.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ ok: false, mensaje: 'Ya existe ese grupo en el grado seleccionado.' });
-    }
-    console.error('crearGrupo:', err.message);
-    return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
-  }
-};
-
-// PUT /api/academico/grupos/:id
-// Renombra el grupo (mismo grado), cambia capacidad y/o archiva.
-// Archivar (activo = false) solo se permite si el curso NO tiene matrículas activas.
-exports.actualizarGrupo = async (req, res) => {
-  const { nombre, capacidad_max, activo } = req.body;
-  const institucionId = req.usuario.institucion_id;
-  const grupoId = req.params.id;
-  const conn = await pool.getConnection();
-
-  try {
-    await conn.beginTransaction();
-
-    const [rows] = await conn.query(
-      `SELECT g.id, g.nombre, g.grado_id, g.anio_lectivo
-       FROM grupos g
-       JOIN grados gr ON gr.id = g.grado_id
-       WHERE g.id = ? AND gr.institucion_id = ?
-       FOR UPDATE`,
-      [grupoId, institucionId]
-    );
-    if (!rows.length) {
-      await conn.rollback();
-      return res.status(404).json({ ok: false, mensaje: 'Grupo no encontrado.' });
-    }
-    const grupo = rows[0];
-
-    // Archivar (desactivar): bloqueado si hay estudiantes con matrícula activa.
-    if (activo === false || activo === 0 || activo === '0') {
-      const [m] = await conn.query(
-        `SELECT COUNT(*) AS n FROM matriculas WHERE grupo_id = ? AND estado = 'activa'`,
-        [grupoId]
-      );
-      if (m[0].n > 0) {
-        await conn.rollback();
-        return res.status(409).json({
-          ok: false,
-          mensaje: `No se puede archivar el curso: tiene ${m[0].n} estudiante(s) con matrícula activa. Retíralos o trasládalos primero.`
-        });
-      }
-    }
-
-    // Renombrar: valida que no exista otro grupo con el mismo grado + año + nombre.
-    let nombreNormalizado = null;
-    if (typeof nombre === 'string' && nombre.trim()) {
-      nombreNormalizado = nombre.trim().toUpperCase();
-      if (nombreNormalizado !== grupo.nombre) {
-        const [dup] = await conn.query(
-          `SELECT id FROM grupos
-           WHERE grado_id = ? AND nombre = ? AND anio_lectivo = ? AND id <> ?`,
-          [grupo.grado_id, nombreNormalizado, grupo.anio_lectivo, grupoId]
-        );
-        if (dup.length) {
-          await conn.rollback();
-          return res.status(409).json({ ok: false, mensaje: `Ya existe el grupo ${nombreNormalizado} en ese grado.` });
-        }
-      } else {
-        nombreNormalizado = grupo.nombre; // sin cambios reales
-      }
-    }
-
-    await conn.query(
-      `UPDATE grupos
-       SET nombre = COALESCE(?, nombre),
-           capacidad_max = COALESCE(?, capacidad_max),
-           activo = COALESCE(?, activo)
-       WHERE id = ?`,
-      [nombreNormalizado, capacidad_max ?? null, activo ?? null, grupoId]
-    );
-
-    await conn.commit();
     return res.json({ ok: true, mensaje: 'Curso actualizado.' });
   } catch (err) {
-    await conn.rollback();
     if (err.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ ok: false, mensaje: 'Ya existe un grupo con ese nombre en el grado.' });
+      return res.status(409).json({ ok: false, mensaje: 'Ese número de curso ya existe en tu institución.' });
     }
-    console.error('actualizarGrupo:', err.message);
+    console.error('actualizarCurso:', err.message);
+    return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
+  }
+};
+
+exports.eliminarCurso = async (req, res) => {
+  try {
+    const [existente] = await pool.query(
+      `SELECT id FROM cursos WHERE id = ? AND institucion_id = ?`,
+      [req.params.id, req.usuario.institucion_id]
+    );
+    if (!existente.length) return res.status(404).json({ ok: false, mensaje: 'Curso no encontrado.' });
+    await pool.query(
+      `UPDATE cursos SET activo = FALSE WHERE id = ? AND institucion_id = ?`,
+      [req.params.id, req.usuario.institucion_id]
+    );
+    return res.json({ ok: true, mensaje: 'Curso desactivado.' });
+  } catch (err) {
+    console.error('eliminarCurso:', err.message);
+    return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
+  }
+};
+
+// ────────────────────────────────────────────────────────────
+//  GRADOS: divisiones dentro de un curso
+// ────────────────────────────────────────────────────────────
+
+exports.listarGrados = async (req, res) => {
+  const { curso_id } = req.query;
+  try {
+    let sql = `
+      SELECT g.id AS grado_id, g.numero AS grado_numero,
+             g.capacidad_max, g.activo, g.curso_id,
+             c.numero AS curso_numero,
+             CONCAT(c.numero, LPAD(g.numero, 2, '0')) AS codigo,
+             g.director_id, g.codigo_matricula, g.codigo_activo,
+             (SELECT COUNT(*) FROM matriculas mt
+              WHERE mt.grado_id = g.id AND mt.estado = 'activa') AS total_estudiantes,
+             CASE WHEN g.director_id IS NOT NULL
+                  THEN CONCAT(d.nombres, ' ', d.apellidos) END AS director_nombre
+      FROM grados g
+      JOIN cursos c ON c.id = g.curso_id
+      LEFT JOIN usuarios d ON d.id = g.director_id
+      WHERE c.institucion_id = ?`;
+    const params = [req.usuario.institucion_id];
+    if (curso_id) {
+      sql += ` AND g.curso_id = ?`;
+      params.push(curso_id);
+    }
+    sql += ` ORDER BY c.numero ASC, g.numero ASC`;
+    const [rows] = await pool.query(sql, params);
+    return res.json({ ok: true, total: rows.length, grados: rows });
+  } catch (err) {
+    console.error('listarGrados:', err.message);
+    return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
+  }
+};
+
+exports.crearGrado = async (req, res) => {
+  const cursoId = req.params.curso_id || req.body.curso_id;
+  const capacidadMax = req.body.capacidad_max === undefined ? 35 : Number(req.body.capacidad_max);
+  if (!cursoId) return res.status(400).json({ ok: false, mensaje: 'curso_id es obligatorio.' });
+  if (Object.prototype.hasOwnProperty.call(req.body, 'numero')) {
+    return res.status(400).json({ ok: false, mensaje: 'El número del nuevo grado se calcula automáticamente.' });
+  }
+  if (!Number.isInteger(capacidadMax) || capacidadMax < 1 || capacidadMax > 65535) {
+    return res.status(400).json({ ok: false, mensaje: 'capacidad_max debe ser un entero positivo.' });
+  }
+  const conn = await pool.getConnection();
+  let transaccionAbierta = false;
+  try {
+    await conn.beginTransaction();
+    transaccionAbierta = true;
+    const [cursos] = await conn.query(
+      `SELECT id, numero FROM cursos
+       WHERE id = ? AND institucion_id = ? AND activo = TRUE
+       FOR UPDATE`,
+      [cursoId, req.usuario.institucion_id]
+    );
+    if (!cursos.length) {
+      await conn.rollback();
+      return res.status(404).json({ ok: false, mensaje: 'Curso no encontrado en tu institución.' });
+    }
+
+    const [[{ siguiente_numero: siguienteNumero }]] = await conn.query(
+      `SELECT COALESCE(MAX(CAST(numero AS UNSIGNED)), 0) + 1 AS siguiente_numero
+       FROM grados WHERE curso_id = ?`,
+      [cursoId]
+    );
+    if (siguienteNumero > 99) {
+      await conn.rollback();
+      return res.status(409).json({ ok: false, mensaje: 'El curso ya alcanzó el máximo de 99 grados.' });
+    }
+    const numero = String(siguienteNumero).padStart(2, '0');
+    const id = randomUUID();
+    await conn.query(
+      `INSERT INTO grados (id, curso_id, numero, capacidad_max)
+       VALUES (?, ?, ?, ?)`,
+      [id, cursoId, numero, capacidadMax]
+    );
+    await conn.commit();
+    transaccionAbierta = false;
+    return res.status(201).json({
+      ok: true,
+      mensaje: 'Grado creado.',
+      id,
+      numero,
+      codigo: `${cursos[0].numero}${numero}`,
+    });
+  } catch (err) {
+    if (transaccionAbierta) await conn.rollback();
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ ok: false, mensaje: 'Ese número de grado ya existe dentro del curso.' });
+    }
+    console.error('crearGrado:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
   } finally {
     conn.release();
   }
 };
 
-// PUT /api/academico/grupos/:id/director  { docente_id: string | null }
+exports.actualizarGrado = async (req, res) => {
+  const { numero, capacidad_max, activo } = req.body;
+  const numeroNormalizado = numero === undefined ? undefined : String(numero).trim().padStart(2, '0');
+  if (numero === undefined && capacidad_max === undefined && activo === undefined) {
+    return res.status(400).json({ ok: false, mensaje: 'Indica al menos un campo para actualizar.' });
+  }
+  if (numeroNormalizado !== undefined
+    && (!/^\d{2}$/.test(numeroNormalizado) || Number(numeroNormalizado) < 1)) {
+    return res.status(400).json({ ok: false, mensaje: 'El número de grado debe estar entre 01 y 99.' });
+  }
+  if (activo !== undefined && typeof activo !== 'boolean') {
+    return res.status(400).json({ ok: false, mensaje: 'activo debe ser true o false.' });
+  }
+  if (capacidad_max !== undefined
+    && (!Number.isInteger(Number(capacidad_max)) || Number(capacidad_max) < 1 || Number(capacidad_max) > 65535)) {
+    return res.status(400).json({ ok: false, mensaje: 'capacidad_max debe ser un entero positivo.' });
+  }
+  try {
+    const [existente] = await pool.query(
+      `SELECT g.id FROM grados g
+       JOIN cursos c ON c.id = g.curso_id
+       WHERE g.id = ? AND c.institucion_id = ?`,
+      [req.params.id, req.usuario.institucion_id]
+    );
+    if (!existente.length) return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado.' });
+    await pool.query(
+      `UPDATE grados g
+       JOIN cursos c ON c.id = g.curso_id
+       SET g.numero = COALESCE(?, g.numero),
+           g.capacidad_max = COALESCE(?, g.capacidad_max),
+           g.activo = COALESCE(?, g.activo),
+           g.codigo_activo = CASE WHEN ? = 0 THEN FALSE ELSE g.codigo_activo END,
+           g.director_id = CASE WHEN ? = 0 THEN NULL ELSE g.director_id END
+       WHERE g.id = ? AND c.institucion_id = ?`,
+      [numeroNormalizado ?? null, capacidad_max ?? null, activo ?? null,
+        activo === undefined ? null : Number(activo), activo === undefined ? null : Number(activo),
+        req.params.id, req.usuario.institucion_id]
+    );
+    return res.json({ ok: true, mensaje: 'Grado actualizado.' });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ ok: false, mensaje: 'Ese número de grado ya existe dentro del curso.' });
+    }
+    console.error('actualizarGrado:', err.message);
+    return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
+  }
+};
+
+// PUT /api/academico/grados/:id/director  { docente_id: string | null }
 exports.asignarDirector = async (req, res) => {
   const { docente_id } = req.body;
   const institucionId = req.usuario.institucion_id;
 
+  const conn = await pool.getConnection();
+  let transaccionAbierta = false;
   try {
-    // Verificar que el grupo pertenece a la institución del admin
-    const [grupo] = await pool.query(
-      `SELECT g.id FROM grupos g
-       JOIN grados gr ON gr.id = g.grado_id
-       WHERE g.id = ? AND gr.institucion_id = ?`,
+    await conn.beginTransaction();
+    transaccionAbierta = true;
+    const [grado] = await conn.query(
+      `SELECT g.id FROM grados g
+       JOIN cursos gr ON gr.id = g.curso_id
+       WHERE g.id = ? AND gr.institucion_id = ?
+       FOR UPDATE`,
       [req.params.id, institucionId]
     );
-    if (!grupo.length) {
-      return res.status(404).json({ ok: false, mensaje: 'Grupo no encontrado.' });
+    if (!grado.length) {
+      await conn.rollback();
+      return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado.' });
     }
 
     // Quitar director: docente_id llega explícitamente en null
     if (docente_id === null) {
-      await pool.query(`UPDATE grupos SET director_id = NULL WHERE id = ?`, [req.params.id]);
-      return res.json({ ok: true, mensaje: 'Director removido del curso.' });
+      await conn.query(`UPDATE grados SET director_id = NULL WHERE id = ?`, [req.params.id]);
+      await conn.commit();
+      transaccionAbierta = false;
+      return res.json({ ok: true, mensaje: 'Director removido del grado.' });
     }
 
     if (!docente_id) {
+      await conn.rollback();
       return res.status(400).json({ ok: false, mensaje: 'docente_id es obligatorio (o null para quitar el director).' });
     }
 
-    const [docente] = await pool.query(
+    const [docente] = await conn.query(
       `SELECT id FROM usuarios
        WHERE id = ? AND institucion_id = ? AND rol = 'docente' AND activo = TRUE`,
       [docente_id, institucionId]
     );
     if (!docente.length) {
+      await conn.rollback();
       return res.status(404).json({ ok: false, mensaje: 'Ese docente no pertenece a tu institución.' });
     }
 
-    // Un docente solo puede dirigir un grupo activo a la vez
-    const [yaDirige] = await pool.query(
-      `SELECT g.id, g.nombre FROM grupos g
-       JOIN grados gr ON gr.id = g.grado_id
-       WHERE g.director_id = ? AND g.id != ? AND gr.institucion_id = ? AND g.activo = TRUE`,
-      [docente_id, req.params.id, institucionId]
+    const [yaDirige] = await conn.query(
+      `SELECT id, numero FROM grados
+       WHERE director_id = ? AND id != ?
+       LIMIT 1`,
+      [docente_id, req.params.id]
     );
     if (yaDirige.length) {
-      return res.status(409).json({ ok: false, mensaje: `Este docente ya dirige el grupo "${yaDirige[0].nombre}". Quítalo de ahí primero.` });
+      await conn.rollback();
+      return res.status(409).json({ ok: false, mensaje: `Este docente ya dirige el grado "${yaDirige[0].numero}". Quítalo de ahí primero.` });
     }
 
-    await pool.query(`UPDATE grupos SET director_id = ? WHERE id = ?`, [docente_id, req.params.id]);
-    return res.json({ ok: true, mensaje: 'Director de curso asignado.' });
+    await conn.query(`UPDATE grados SET director_id = ? WHERE id = ?`, [docente_id, req.params.id]);
+    await conn.commit();
+    transaccionAbierta = false;
+    return res.json({ ok: true, mensaje: 'Director de grado asignado.' });
   } catch (err) {
+    if (transaccionAbierta) await conn.rollback();
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ ok: false, mensaje: 'Este docente ya dirige otro grado.' });
+    }
     console.error('asignarDirector error:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
+  } finally {
+    conn.release();
   }
 };
 
 // ────────────────────────────────────────────────────────────
-//  DIRECTOR DE CURSO — endpoints propios del docente director
-//  (no es un rol aparte: es rol 'docente' + grupos.director_id)
+//  DIRECTOR DE GRADO — endpoints propios del docente director
+//  (no es un rol aparte: es rol 'docente' + grados.director_id)
 // ────────────────────────────────────────────────────────────
 
-// GET /api/academico/mi-grupo  (docente que dirige un grupo)
-exports.miGrupoDirector = async (req, res) => {
+// GET /api/academico/mi-grado  (docente que dirige un grado)
+exports.miGradoDirector = async (req, res) => {
   try {
     const [rows] = await pool.query(
-      `SELECT g.id, g.nombre, g.capacidad_max, g.codigo_matricula, g.codigo_activo,
-              gr.nombre AS grado_nombre,
-              (SELECT COUNT(*) FROM matriculas mt WHERE mt.grupo_id = g.id AND mt.estado = 'activa') AS total_estudiantes
-       FROM grupos g
-       JOIN grados gr ON gr.id = g.grado_id
+      `SELECT g.id AS grado_id, g.numero AS grado_numero, g.capacidad_max,
+              g.codigo_matricula, g.codigo_activo,
+              gr.numero AS curso_numero,
+              CONCAT(gr.numero, g.numero) AS codigo,
+              (SELECT COUNT(*) FROM matriculas mt WHERE mt.grado_id = g.id AND mt.estado = 'activa') AS total_estudiantes
+       FROM grados g
+       JOIN cursos gr ON gr.id = g.curso_id
        WHERE g.director_id = ? AND g.activo = TRUE
        LIMIT 1`,
       [req.usuario.id]
     );
     if (!rows.length) {
-      return res.status(404).json({ ok: false, mensaje: 'No diriges ningún grupo actualmente.' });
+      return res.status(404).json({ ok: false, mensaje: 'No diriges ningún grado actualmente.' });
     }
-    return res.json({ ok: true, grupo: rows[0] });
+    return res.json({ ok: true, grado: rows[0] });
   } catch (err) {
-    console.error('miGrupoDirector error:', err.message);
+    console.error('miGradoDirector error:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
   }
 };
 
-// Verifica que el grupo pertenezca a la institución del usuario y,
-// si es docente, que además sea el director de ese grupo específico.
-async function _grupoAccesible(req, grupoId) {
+// Verifica que el grado pertenezca a la institución del usuario y,
+// si es docente, que además sea el director de ese grado específico.
+async function _gradoAccesible(req, gradoId) {
   const { rol, id: usuarioId, institucion_id: institucionId } = req.usuario;
   const [rows] = await pool.query(
-    `SELECT g.id, g.director_id FROM grupos g
-     JOIN grados gr ON gr.id = g.grado_id
+    `SELECT g.id, g.director_id FROM grados g
+     JOIN cursos gr ON gr.id = g.curso_id
      WHERE g.id = ? AND gr.institucion_id = ?`,
-    [grupoId, institucionId]
+    [gradoId, institucionId]
   );
-  if (!rows.length) return { ok: false, status: 404, mensaje: 'Grupo no encontrado en tu institución.' };
+  if (!rows.length) return { ok: false, status: 404, mensaje: 'Grado no encontrado en tu institución.' };
   if (rol === 'docente' && rows[0].director_id !== usuarioId) {
-    return { ok: false, status: 403, mensaje: 'No eres el director de este grupo.' };
+    return { ok: false, status: 403, mensaje: 'No eres el director de este grado.' };
   }
   return { ok: true };
 }
 
-// POST /api/academico/grupos/:id/generar-codigo  (admin, superadmin, docente-director)
-exports.generarCodigoGrupo = async (req, res) => {
+// POST /api/academico/grados/:id/generar-codigo  (admin, superadmin, docente-director)
+exports.generarCodigoGrado = async (req, res) => {
   try {
-    const acceso = await _grupoAccesible(req, req.params.id);
+    const acceso = await _gradoAccesible(req, req.params.id);
     if (!acceso.ok) return res.status(acceso.status).json({ ok: false, mensaje: acceso.mensaje });
 
     // Reintenta si por azar choca con el índice único (muy improbable con 8 chars)
@@ -540,7 +502,7 @@ exports.generarCodigoGrupo = async (req, res) => {
       const codigo = generarCodigo(8);
       try {
         await pool.query(
-          `UPDATE grupos SET codigo_matricula = ?, codigo_activo = TRUE WHERE id = ?`,
+          `UPDATE grados SET codigo_matricula = ?, codigo_activo = TRUE WHERE id = ?`,
           [codigo, req.params.id]
         );
         return res.json({ ok: true, mensaje: 'Código generado.', codigo });
@@ -550,22 +512,22 @@ exports.generarCodigoGrupo = async (req, res) => {
     }
     return res.status(500).json({ ok: false, mensaje: 'No se pudo generar un código único, intenta de nuevo.' });
   } catch (err) {
-    console.error('generarCodigoGrupo error:', err.message);
+    console.error('generarCodigoGrado error:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
   }
 };
 
-// PUT /api/academico/grupos/:id/codigo-estado  { activo: boolean }  (admin, superadmin, docente-director)
+// PUT /api/academico/grados/:id/codigo-estado  { activo: boolean }  (admin, superadmin, docente-director)
 exports.cambiarEstadoCodigo = async (req, res) => {
   const { activo } = req.body;
   if (typeof activo !== 'boolean') {
     return res.status(400).json({ ok: false, mensaje: 'activo debe ser true o false.' });
   }
   try {
-    const acceso = await _grupoAccesible(req, req.params.id);
+    const acceso = await _gradoAccesible(req, req.params.id);
     if (!acceso.ok) return res.status(acceso.status).json({ ok: false, mensaje: acceso.mensaje });
 
-    await pool.query(`UPDATE grupos SET codigo_activo = ? WHERE id = ?`, [activo, req.params.id]);
+    await pool.query(`UPDATE grados SET codigo_activo = ? WHERE id = ?`, [activo, req.params.id]);
     return res.json({ ok: true, mensaje: activo ? 'Código activado.' : 'Código desactivado.' });
   } catch (err) {
     console.error('cambiarEstadoCodigo error:', err.message);
@@ -573,72 +535,72 @@ exports.cambiarEstadoCodigo = async (req, res) => {
   }
 };
 
-// GET /api/academico/mis-cursos  (docente)
-// Los cursos del docente: el que dirige (si dirige) y los grupos donde
-// dicta materias. Cada curso trae estudiantes, total de materias del
-// curso y las materias que el docente dicta ahí.
-exports.misCursosDocente = async (req, res) => {
+// GET /api/academico/mis-grados  (docente)
+// Los grados del docente: el que dirige (si dirige) y los grados donde
+// dicta materias. Cada grado trae estudiantes, total de materias del
+// grado y las materias que el docente dicta ahí.
+exports.misGradosDocente = async (req, res) => {
   const { id: usuarioId, institucion_id: institucionId } = req.usuario;
   try {
     const [rows] = await pool.query(
-      `SELECT g.id AS grupo_id, g.nombre AS grupo_nombre, g.capacidad_max,
-              gr.id AS grado_id, gr.nombre AS grado_nombre,
+      `SELECT g.id AS grado_id, g.numero AS grado_numero, g.capacidad_max,
+              gr.id AS curso_id, gr.numero AS curso_numero,
               g.director_id,
-              (SELECT COUNT(*) FROM matriculas mt WHERE mt.grupo_id = g.id AND mt.estado = 'activa') AS total_estudiantes,
+              (SELECT COUNT(*) FROM matriculas mt WHERE mt.grado_id = g.id AND mt.estado = 'activa') AS total_estudiantes,
               (SELECT COUNT(DISTINCT m2.id) FROM materias m2
-               WHERE m2.activa = TRUE AND ${condicionMateriaEnGrupo('m2', 'g.id')}) AS total_materias
-       FROM grupos g
-       JOIN grados gr ON gr.id = g.grado_id
+               WHERE m2.activa = TRUE AND ${condicionMateriaEnGrado('m2', 'g.id')}) AS total_materias
+       FROM grados g
+       JOIN cursos gr ON gr.id = g.curso_id
        WHERE gr.institucion_id = ?
-         AND ${condicionDocentePerteneceAlGrupo('g')}
+         AND ${condicionDocentePerteneceAlGrado('g')}
          AND g.activo = TRUE
-       ORDER BY (g.director_id = ?) DESC, gr.orden ASC, g.nombre ASC`,
-      [institucionId, ...parametrosDocentePerteneceAlGrupo(usuarioId), usuarioId]
+       ORDER BY (g.director_id = ?) DESC, gr.numero ASC, g.numero ASC`,
+      [institucionId, ...parametrosDocentePerteneceAlGrado(usuarioId), usuarioId]
     );
 
     const [mats] = await pool.query(
-      `SELECT g.id AS grupo_id, m.id AS materia_id, m.nombre AS materia_nombre
+      `SELECT g.id AS grado_id, m.id AS materia_id, m.nombre AS materia_nombre
        FROM docentes_materias dm
        JOIN materias m ON m.id = dm.materia_id
-      JOIN grupos g   ON ${condicionDocenteDictaMateriaEnGrupo('dm', 'm', 'g.id')}
-       JOIN grados gr  ON gr.id = g.grado_id
+      JOIN grados g   ON ${condicionDocenteDictaMateriaEnGrado('dm', 'm', 'g.id')}
+       JOIN cursos gr  ON gr.id = g.curso_id
        WHERE dm.docente_id = ? AND m.activa = TRUE AND gr.institucion_id = ?
        GROUP BY g.id, m.id, m.nombre
        ORDER BY m.nombre`,
       [usuarioId, institucionId]
     );
-    const porCurso = new Map();
+    const porGrado = new Map();
     for (const m of mats) {
-      if (!porCurso.has(m.grupo_id)) porCurso.set(m.grupo_id, []);
-      porCurso.get(m.grupo_id).push({ materia_id: m.materia_id, materia_nombre: m.materia_nombre });
+      if (!porGrado.has(m.grado_id)) porGrado.set(m.grado_id, []);
+      porGrado.get(m.grado_id).push({ materia_id: m.materia_id, materia_nombre: m.materia_nombre });
     }
 
-    const cursos = rows.map(r => ({
+    const grados = rows.map(r => ({
       ...r,
-      codigo: `${r.grado_nombre}${r.grupo_nombre}`,
+      codigo: `${r.curso_numero}${r.grado_numero}`,
       es_director: r.director_id === usuarioId,
-      materias_mias: porCurso.get(r.grupo_id) || [],
-      total_mis_materias: (porCurso.get(r.grupo_id) || []).length,
+      materias_mias: porGrado.get(r.grado_id) || [],
+      total_mis_materias: (porGrado.get(r.grado_id) || []).length,
     }));
-    return res.json({ ok: true, total: cursos.length, cursos });
+    return res.json({ ok: true, total: grados.length, grados });
   } catch (err) {
-    console.error('misCursosDocente:', err.message);
+    console.error('misGradosDocente:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
   }
 };
 
 // GET /api/academico/docentes  (admin, superadmin, docente-director)
 // Lista básica de docentes de la institución para que el director de
-// curso pueda asignar colegas a las materias de su salón.
+// grado pueda asignar colegas a las materias de su salón.
 exports.listarDocentesInstitucion = async (req, res) => {
   try {
     if (req.usuario.rol === 'docente') {
       const [gr] = await pool.query(
-        `SELECT id FROM grupos WHERE director_id = ? AND activo = TRUE LIMIT 1`,
+        `SELECT id FROM grados WHERE director_id = ? AND activo = TRUE LIMIT 1`,
         [req.usuario.id]
       );
       if (!gr.length) {
-        return res.status(403).json({ ok: false, mensaje: 'Solo los directores de curso pueden consultar los docentes de la institución.' });
+        return res.status(403).json({ ok: false, mensaje: 'Solo los directores de grado pueden consultar los docentes de la institución.' });
       }
     }
     const [rows] = await pool.query(
@@ -655,51 +617,88 @@ exports.listarDocentesInstitucion = async (req, res) => {
   }
 };
 
-// DELETE /api/academico/grupos/:id  → archivar (soft delete)
-// Solo si el curso NO tiene matrículas activas.
-exports.eliminarGrupo = async (req, res) => {
+// DELETE /api/academico/grados/:id  → archivar (soft delete)
+// Solo si el grado no conserva matrículas, incluso históricas.
+exports.eliminarGrado = async (req, res) => {
   const institucionId = req.usuario.institucion_id;
-  const grupoId = req.params.id;
+  const gradoId = req.params.id;
+  const conn = await pool.getConnection();
+  let transaccionAbierta = false;
   try {
-    const [rows] = await pool.query(
-      `SELECT g.id FROM grupos g
-       JOIN grados gr ON gr.id = g.grado_id
-       WHERE g.id = ? AND gr.institucion_id = ?`,
-      [grupoId, institucionId]
+    await conn.beginTransaction();
+    transaccionAbierta = true;
+    const [rows] = await conn.query(
+      `SELECT g.id FROM grados g
+       JOIN cursos gr ON gr.id = g.curso_id
+       WHERE g.id = ? AND gr.institucion_id = ?
+       FOR UPDATE`,
+      [gradoId, institucionId]
     );
     if (!rows.length) {
-      return res.status(404).json({ ok: false, mensaje: 'Grupo no encontrado.' });
+      await conn.rollback();
+      transaccionAbierta = false;
+      return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado.' });
     }
 
-    const [m] = await pool.query(
-      `SELECT COUNT(*) AS n FROM matriculas WHERE grupo_id = ? AND estado = 'activa'`,
-      [grupoId]
+    const [m] = await conn.query(
+      `SELECT COUNT(*) AS n FROM matriculas WHERE grado_id = ?`,
+      [gradoId]
     );
     if (m[0].n > 0) {
+      await conn.rollback();
+      transaccionAbierta = false;
       return res.status(409).json({
         ok: false,
-        mensaje: `No se puede archivar el curso: tiene ${m[0].n} estudiante(s) con matrícula activa. Retíralos o trasládalos primero.`
+        mensaje: `No se puede eliminar el grado: conserva ${m[0].n} matrícula(s). Usa la opción de desactivar para conservar el historial.`
       });
     }
 
-    const [result] = await pool.query(
-      `UPDATE grupos SET activo = FALSE WHERE id = ?`,
-      [grupoId]
+    await conn.query(
+      `UPDATE grados
+       SET activo = FALSE, codigo_activo = FALSE, director_id = NULL
+       WHERE id = ?`,
+      [gradoId]
     );
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ ok: false, mensaje: 'Grupo no encontrado.' });
-    }
-    return res.json({ ok: true, mensaje: 'Curso archivado.' });
+    await conn.commit();
+    transaccionAbierta = false;
+    return res.json({ ok: true, mensaje: 'Grado archivado.' });
   } catch (err) {
-    console.error('eliminarGrupo:', err.message);
+    if (transaccionAbierta) await conn.rollback();
+    console.error('eliminarGrado:', err.message);
+    return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
+  } finally {
+    conn.release();
+  }
+};
+
+exports.desactivarGrado = async (req, res) => {
+  try {
+    const [result] = await pool.query(
+      `UPDATE grados g
+       JOIN cursos c ON c.id = g.curso_id
+       SET g.activo = FALSE, g.codigo_activo = FALSE, g.director_id = NULL
+       WHERE g.id = ? AND c.institucion_id = ?`,
+      [req.params.id, req.usuario.institucion_id]
+    );
+    if (!result.affectedRows) {
+      const [rows] = await pool.query(
+        `SELECT g.id FROM grados g
+         JOIN cursos c ON c.id = g.curso_id
+         WHERE g.id = ? AND c.institucion_id = ?`,
+        [req.params.id, req.usuario.institucion_id]
+      );
+      if (!rows.length) return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado.' });
+    }
+    return res.json({ ok: true, mensaje: 'Grado desactivado; sus matrículas históricas se conservan.' });
+  } catch (err) {
+    console.error('desactivarGrado:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
   }
 };
 
 // ────────────────────────────────────────────────────────────
-//  MATERIAS (ligadas a un curso/grupo específico, no solo al grado —
-//  "Matemáticas" en 501 y en 502 son materias distintas. Cada una
-//  puede tener varios docentes — co-docencia — vía `docentes_materias`,
+//  MATERIAS (catálogo institucional con vínculos independientes por grado).
+//  Cada materia puede tener varios docentes — co-docencia — vía `docentes_materias`,
 //  que ya guarda una fila por periodo académico para que el profesor
 //  no pierda acceso a la materia al cambiar de trimestre.)
 // ────────────────────────────────────────────────────────────
@@ -731,11 +730,11 @@ async function _periodosVigentes(conn, institucionId) {
   return periodos;
 }
 
-// Liga un docente a una materia/grupo insertando una fila en
+// Liga un docente a una materia/grado insertando una fila en
 // `docentes_materias` por cada periodo del año lectivo vigente.
 // INSERT IGNORE porque el UNIQUE KEY ya cubre exactamente esas 4
 // columnas — si alguna fila ya existía (ej. reintentando), no falla.
-async function _sincronizarDocenteMateria(conn, { docenteId, materiaId, grupoId, institucionId }) {
+async function _sincronizarDocenteMateria(conn, { docenteId, materiaId, gradoId, institucionId }) {
   const periodos = await _periodosVigentes(conn, institucionId);
   if (!periodos.length) {
     const error = new Error('SIN_PERIODOS');
@@ -744,69 +743,68 @@ async function _sincronizarDocenteMateria(conn, { docenteId, materiaId, grupoId,
   }
   for (const p of periodos) {
     await conn.query(
-      `INSERT IGNORE INTO docentes_materias (id, docente_id, materia_id, institucion_id, grupo_id, periodo_id)
+      `INSERT IGNORE INTO docentes_materias (id, docente_id, materia_id, institucion_id, grado_id, periodo_id)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [randomUUID(), docenteId, materiaId, institucionId, grupoId, p.id]
+      [randomUUID(), docenteId, materiaId, institucionId, gradoId, p.id]
     );
   }
 }
 
-// GET /api/academico/materias?grupo_id=...
+// GET /api/academico/materias?grado_id=...
 exports.listarMaterias = async (req, res) => {
-  const { grupo_id } = req.query;
+  const { grado_id } = req.query;
 
   try {
-    // Un docente (director de curso) solo ve las materias de su salón:
-    // fija el grupo y valida que sea el director de ese grupo.
+    // Un docente (director de grado) solo ve las materias de su salón:
+    // fija el grado y valida que sea el director de ese grado.
     const esAdmin = ['admin', 'superadmin'].includes(req.usuario.rol);
-    let grupoFiltro = grupo_id || null;
+    let gradoFiltro = grado_id || null;
     if (!esAdmin) {
-      const grupo = await _esMiGrupo(pool, grupo_id, req.usuario);
-      if (!grupo) {
-        return res.status(404).json({ ok: false, mensaje: 'Curso no encontrado o no eres el director de ese curso.' });
+      const grado = await _esMiGrado(pool, grado_id, req.usuario);
+      if (!grado) {
+        return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado o no eres el director de ese grado.' });
       }
-      grupoFiltro = grupo_id;
+      gradoFiltro = grado_id;
     }
 
     let sql = `
       SELECT m.id, m.nombre, m.descripcion, m.intensidad_hs, m.activa,
-             m.grado_id, gr.nombre AS grado_nombre,
-             m.grupo_id, gp.nombre AS grupo_nombre,
+             mg.grado_id, c.numero AS curso_numero, g.numero AS grado_numero,
              m.area_id, a.nombre AS area_nombre, a.color_hex, a.icono,
-             (
-               SELECT GROUP_CONCAT(DISTINCT CONCAT(u.nombres, ' ', u.apellidos) SEPARATOR ', ')
-               FROM docentes_materias dm
-               JOIN usuarios u ON u.id = dm.docente_id
-               WHERE dm.materia_id = m.id
-             ) AS docentes_nombres
+             GROUP_CONCAT(DISTINCT CONCAT(u.nombres, ' ', u.apellidos) SEPARATOR ', ') AS docentes_nombres
       FROM materias m
-      LEFT JOIN grados gr ON gr.id = m.grado_id
-      LEFT JOIN grupos gp ON gp.id = m.grupo_id
-      JOIN areas a   ON a.id  = m.area_id
+      JOIN areas a ON a.id = m.area_id
+      LEFT JOIN materias_grado mg ON mg.materia_id = m.id
+      LEFT JOIN grados g ON g.id = mg.grado_id
+      LEFT JOIN cursos c ON c.id = g.curso_id
+      LEFT JOIN docentes_materias dm ON dm.materia_id = m.id AND dm.grado_id = mg.grado_id
+      LEFT JOIN usuarios u ON u.id = dm.docente_id
       WHERE m.institucion_id = ? AND m.activa = TRUE
     `;
     const params = [req.usuario.institucion_id];
 
-    if (grupoFiltro) {
-      sql += ` AND ${condicionMateriaEnGrupo()}`;
-      params.push(...parametrosMateriaEnGrupo(grupoFiltro));
+    if (gradoFiltro) {
+      sql += ` AND mg.grado_id = ?`;
+      params.push(gradoFiltro);
     }
-    sql += ` ORDER BY COALESCE(gr.orden, 999) ASC, a.nombre ASC, m.nombre ASC`;
+    sql += ` GROUP BY m.id, m.nombre, m.descripcion, m.intensidad_hs, m.activa,
+                       mg.grado_id, c.numero, g.numero, m.area_id, a.nombre, a.color_hex, a.icono
+             ORDER BY COALESCE(c.numero, 999) ASC, g.numero ASC, a.nombre ASC, m.nombre ASC`;
 
     const [rows] = await pool.query(sql, params);
 
     // Intensidad semanal derivada del horario (decisión 2026-09-02):
     // en lugar de pedir `intensidad_hs` a mano, se calcula la suma de
     // horas de las franjas de cada materia (solo si hay horario para el
-    // curso; si no, queda en 0 y se muestra como "sin horario").
+    // grado; si no, queda en 0 y se muestra como "sin horario").
     let horasPorMateria = {};
-    if (grupo_id) {
+    if (grado_id) {
       const [franjas] = await pool.query(
         `SELECT materia_id, SEC_TO_TIME(SUM(TIME_TO_SEC(TIMEDIFF(hora_fin, hora_inicio)))) AS horas
          FROM horarios
-         WHERE grupo_id = ?
+         WHERE grado_id = ?
          GROUP BY materia_id`,
-        [grupo_id]
+        [grado_id]
       );
       for (const f of franjas) {
         horasPorMateria[f.materia_id] = f.horas; // 'HH:MM:SS'
@@ -827,11 +825,11 @@ exports.listarMaterias = async (req, res) => {
 };
 
 // POST /api/academico/materias
-// Una materia se crea SIN profesor obligatorio y el curso es opcional:
-// puede quedar "general" y luego vincularse a uno o varios cursos con
+// Una materia se crea SIN profesor obligatorio y el grado es opcional:
+// puede quedar "general" y luego vincularse a uno o varios grados con
 // distintos profesores desde el modal de co-docencia ("Profesores").
 exports.crearMateria = async (req, res) => {
-  const { area_id, grado_id, grupo_id, nombre, descripcion, intensidad_hs } = req.body;
+  const { area_id, grado_id, nombre, descripcion, intensidad_hs } = req.body;
   const esAdmin = ['admin', 'superadmin'].includes(req.usuario.rol);
 
   if (!area_id || !nombre) {
@@ -843,42 +841,28 @@ exports.crearMateria = async (req, res) => {
     await conn.beginTransaction();
 
     let gradoId = grado_id || null;
-    let grupoId = grupo_id || null;
 
-    // Un docente (director de curso) solo puede crear materias para su
-    // propio salón: el grado y el curso se resuelven de su grupo dirigido.
+    // Los docentes solo pueden crear una materia para el grado que dirigen.
     if (!esAdmin) {
       const [dirRows] = await conn.query(
-        `SELECT g.id AS grupo_id, g.grado_id
-         FROM grupos g JOIN grados gr ON gr.id = g.grado_id
+        `SELECT g.id AS grado_id
+         FROM grados g JOIN cursos gr ON gr.id = g.curso_id
          WHERE g.director_id = ? AND gr.institucion_id = ? AND g.activo = TRUE
          LIMIT 1`,
         [req.usuario.id, req.usuario.institucion_id]
       );
       if (!dirRows.length) {
         await conn.rollback();
-        return res.status(403).json({ ok: false, mensaje: 'No diriges ningún curso, así que no puedes crear materias.' });
+        return res.status(403).json({ ok: false, mensaje: 'No diriges ningún grado, así que no puedes crear materias.' });
       }
       gradoId = dirRows[0].grado_id;
-      grupoId = dirRows[0].grupo_id;
-    } else if (grupoId && !gradoId) {
-      // El admin puede mandar solo el curso: se infiere el grado del grupo.
-      const [g] = await conn.query(
-        `SELECT g.grado_id FROM grupos g
-         JOIN grados gr ON gr.id = g.grado_id
-         WHERE g.id = ? AND gr.institucion_id = ?`,
-        [grupoId, req.usuario.institucion_id]
-      );
-      if (!g.length) {
-        await conn.rollback();
-        return res.status(404).json({ ok: false, mensaje: 'Curso no encontrado en tu institución.' });
-      }
-      gradoId = g[0].grado_id;
     }
 
     if (gradoId) {
       const [gradoRows] = await conn.query(
-        `SELECT id FROM grados WHERE id = ? AND institucion_id = ?`,
+        `SELECT g.id FROM grados g
+         JOIN cursos c ON c.id = g.curso_id
+         WHERE g.id = ? AND c.institucion_id = ?`,
         [gradoId, req.usuario.institucion_id]
       );
       if (!gradoRows.length) {
@@ -887,30 +871,26 @@ exports.crearMateria = async (req, res) => {
       }
     }
 
-    if (grupoId) {
-      const [grupoRows] = await conn.query(
-        `SELECT id FROM grupos WHERE id = ? AND grado_id = ?`,
-        [grupoId, gradoId]
-      );
-      if (!grupoRows.length) {
-        await conn.rollback();
-        return res.status(404).json({ ok: false, mensaje: 'El curso no pertenece a ese grado.' });
-      }
-    }
-
     const id = randomUUID();
     await conn.query(
-      `INSERT INTO materias (id, institucion_id, area_id, grado_id, grupo_id, nombre, descripcion, intensidad_hs)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, req.usuario.institucion_id, area_id, gradoId, grupoId, nombre.trim(), descripcion || null, intensidad_hs || null]
+      `INSERT INTO materias (id, institucion_id, area_id, nombre, descripcion, intensidad_hs)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [id, req.usuario.institucion_id, area_id, nombre.trim(), descripcion || null, intensidad_hs || null]
     );
+    if (gradoId) {
+      await conn.query(
+        `INSERT INTO materias_grado (id, institucion_id, grado_id, materia_id)
+         VALUES (?, ?, ?, ?)`,
+        [randomUUID(), req.usuario.institucion_id, gradoId, id]
+      );
+    }
 
     await conn.commit();
-    return res.status(201).json({ ok: true, mensaje: 'Materia creada. Asigna el profesor y el curso desde "Profesores".', id });
+    return res.status(201).json({ ok: true, mensaje: 'Materia creada. Asigna el profesor y el grado desde "Profesores".', id });
   } catch (err) {
     await conn.rollback();
     if (err.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ ok: false, mensaje: 'Ya existe esa materia en ese grado y curso.' });
+      return res.status(409).json({ ok: false, mensaje: 'Ya existe esa materia en ese curso y grado.' });
     }
     console.error('crearMateria:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
@@ -929,7 +909,7 @@ exports.actualizarMateria = async (req, res) => {
       return res.status(404).json({ ok: false, mensaje: 'Materia no encontrada.' });
     }
     if (!(await _esDirectorDeMateria(pool, materia, req.usuario))) {
-      return res.status(403).json({ ok: false, mensaje: 'Solo puedes editar las materias de tu propio curso o siendo administrador.' });
+      return res.status(403).json({ ok: false, mensaje: 'Solo puedes editar las materias de tu propio grado o siendo administrador.' });
     }
 
     const [result] = await pool.query(
@@ -959,7 +939,7 @@ exports.eliminarMateria = async (req, res) => {
       return res.status(404).json({ ok: false, mensaje: 'Materia no encontrada.' });
     }
     if (!(await _esDirectorDeMateria(pool, materia, req.usuario))) {
-      return res.status(403).json({ ok: false, mensaje: 'Solo puedes desactivar las materias de tu propio curso o siendo administrador.' });
+      return res.status(403).json({ ok: false, mensaje: 'Solo puedes desactivar las materias de tu propio grado o siendo administrador.' });
     }
 
     const [result] = await pool.query(
@@ -982,11 +962,11 @@ exports.eliminarMateria = async (req, res) => {
 //  CO-DOCENCIA — varios profesores por materia
 // ────────────────────────────────────────────────────────────
 
-// Trae la materia + su grupo_id, validando que pertenezca a la
+// Trae la materia validando que pertenezca a la
 // institución del usuario. null si no existe o no es de su institución.
 async function _materiaAccesible(conn, materiaId, institucionId) {
   const [rows] = await conn.query(
-    `SELECT m.id, m.grado_id, m.grupo_id FROM materias m
+    `SELECT m.id FROM materias m
      WHERE m.id = ? AND m.institucion_id = ?`,
     [materiaId, institucionId]
   );
@@ -994,68 +974,72 @@ async function _materiaAccesible(conn, materiaId, institucionId) {
 }
 
 // ¿El usuario puede gestionar esa materia? Admin/superadmin siempre;
-// un docente solo si es el director del curso al que pertenece la materia.
-async function _esDirectorDeMateria(conn, materia, usuario) {
+// un docente solo si dirige el grado donde está asignada.
+async function _esDirectorDeMateria(conn, materia, usuario, gradoId = null) {
   if (['admin', 'superadmin'].includes(usuario.rol)) return true;
-  if (usuario.rol !== 'docente' || !materia.grupo_id) return false;
+  if (usuario.rol !== 'docente') return false;
   const [rows] = await conn.query(
-    `SELECT id FROM grupos WHERE id = ? AND director_id = ? AND activo = TRUE`,
-    [materia.grupo_id, usuario.id]
+    `SELECT g.id FROM materias_grado mg
+     JOIN grados g ON g.id = mg.grado_id
+     WHERE mg.materia_id = ? AND g.director_id = ? AND g.activo = TRUE
+       AND (? IS NULL OR g.id = ?)
+     LIMIT 1`,
+    [materia.id, usuario.id, gradoId, gradoId]
   );
   return rows.length > 0;
 }
 
-// GET /api/academico/materias/:id/docentes?grupo_id=...
-// El `grupo_id` es opcional y sirve para el docente-director: las materias
-// del catálogo son generales (materias.grupo_id = NULL) y se vinculan a cada
-// curso por `materias_curso`, así que la autorización debe mirar ese curso.
+// GET /api/academico/materias/:id/docentes?grado_id=...
+// El `grado_id` es opcional y sirve para el docente-director: las materias
+// del catálogo son generales (materias.grado_id = NULL) y se vinculan a cada
+// grado por `materias_grado`, así que la autorización debe mirar ese grado.
 exports.listarDocentesMateria = async (req, res) => {
-  const grupoId = req.query.grupo_id || null;
+  const gradoId = req.query.grado_id || null;
   try {
     const materia = await _materiaAccesible(pool, req.params.id, req.usuario.institucion_id);
     if (!materia) {
       return res.status(404).json({ ok: false, mensaje: 'Materia no encontrada.' });
     }
     let autorizado = await _esDirectorDeMateria(pool, materia, req.usuario);
-    if (!autorizado && grupoId && req.usuario.rol === 'docente') {
+    if (!autorizado && gradoId && req.usuario.rol === 'docente') {
       const [dirRows] = await pool.query(
         `SELECT 1
-           FROM grupos g
-           JOIN grados gr ON gr.id = g.grado_id
+           FROM grados g
+           JOIN cursos gr ON gr.id = g.curso_id
           WHERE g.id = ? AND g.director_id = ? AND gr.institucion_id = ?
             AND EXISTS (SELECT 1 FROM materias m2
                         WHERE m2.id = ? AND m2.activa = TRUE
-                          AND ${condicionMateriaEnGrupo('m2', 'g.id')})
+                          AND ${condicionMateriaEnGrado('m2', 'g.id')})
           LIMIT 1`,
-        [grupoId, req.usuario.id, req.usuario.institucion_id, materia.id]
+        [gradoId, req.usuario.id, req.usuario.institucion_id, materia.id]
       );
       autorizado = dirRows.length > 0;
     }
     if (!autorizado) {
-      return res.status(403).json({ ok: false, mensaje: 'Solo puedes consultar los docentes de una materia si eres el director de su curso o un administrador.' });
+      return res.status(403).json({ ok: false, mensaje: 'Solo puedes consultar los docentes de una materia si eres el director de su grado o un administrador.' });
     }
     let sql = `
-      SELECT DISTINCT u.id, u.nombres, u.apellidos, dm.grupo_id,
-              g.nombre AS grupo_nombre, gr.nombre AS grado_nombre
+      SELECT DISTINCT u.id, u.nombres, u.apellidos, dm.grado_id,
+              g.numero AS grado_numero, gr.numero AS curso_numero
        FROM docentes_materias dm
       JOIN materias m ON m.id = dm.materia_id
       JOIN usuarios u ON u.id = dm.docente_id
-      LEFT JOIN grupos g   ON g.id = dm.grupo_id
-      LEFT JOIN grados gr ON gr.id = g.grado_id
+      LEFT JOIN grados g   ON g.id = dm.grado_id
+      LEFT JOIN cursos gr ON gr.id = g.curso_id
       WHERE dm.materia_id = ?`;
     const params = [req.params.id];
-    if (grupoId) {
+    if (gradoId) {
       sql += ` AND m.activa = TRUE
-              AND ${condicionDocenteEnGrupo('dm', 'm')}
-              AND ${condicionMateriaEnGrupo('m')}`;
-      params.push(grupoId, grupoId, grupoId, grupoId, grupoId);
+              AND ${condicionDocenteEnGrado('dm', 'm')}
+              AND ${condicionMateriaEnGrado('m')}`;
+      params.push(gradoId, gradoId, gradoId, gradoId, gradoId);
     }
-    sql += ` ORDER BY gr.orden ASC, g.nombre ASC, u.nombres ASC, u.apellidos ASC`;
+    sql += ` ORDER BY gr.numero ASC, g.numero ASC, u.nombres ASC, u.apellidos ASC`;
 
     const [rows] = await pool.query(sql, params);
     const docentes = rows.map(d => ({
       ...d,
-      curso: d.grado_nombre && d.grupo_nombre ? `${d.grado_nombre}${d.grupo_nombre}` : null,
+      grado: d.curso_numero && d.grado_numero ? `${d.curso_numero}${d.grado_numero}` : null,
     }));
     return res.json({ ok: true, total: docentes.length, docentes });
   } catch (err) {
@@ -1064,78 +1048,31 @@ exports.listarDocentesMateria = async (req, res) => {
   }
 };
 
-// POST /api/academico/materias/:id/docentes  { docente_id, grupo_id? }
-// Si la materia no tiene un curso asignado (es "general"), el curso se
-// pide aquí para saber en cuál curso dicta el profesor esa materia.
+// POST /api/academico/materias/:id/docentes  { docente_id, grado_id? }
+// Si la materia no tiene un grado asignado (es "general"), el grado se
+// pide aquí para saber en cuál grado dicta el profesor esa materia.
 exports.agregarDocenteMateria = async (req, res) => {
-  let { docente_id, grupo_id: grupoParam } = req.body;
-  if (!docente_id) {
-    return res.status(400).json({ ok: false, mensaje: 'docente_id es obligatorio.' });
+  const { docente_id, grado_id } = req.body;
+  if (!docente_id || !grado_id) {
+    return res.status(400).json({ ok: false, mensaje: 'docente_id y grado_id son obligatorios.' });
   }
-
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-
     const materia = await _materiaAccesible(conn, req.params.id, req.usuario.institucion_id);
     if (!materia) {
       await conn.rollback();
       return res.status(404).json({ ok: false, mensaje: 'Materia no encontrada.' });
     }
-    if (!(await _esDirectorDeMateria(conn, materia, req.usuario))) {
-      // Para materias generales (sin curso) `_esDirectorDeMateria` con un
-      // docente devuelve false siempre; aquí se valida contra el curso al
-      // que se quiere asignar, que debe ser uno que el docente dirija.
-      if (req.usuario.rol === 'docente') {
-        const [dirRows] = await conn.query(
-          `SELECT id FROM grupos WHERE director_id = ? AND activo = TRUE LIMIT 1`,
-          [req.usuario.id]
-        );
-        if (dirRows.length) {
-          grupoParam = dirRows[0].id;
-        }
-      }
-      const targetGrupo = materia.grupo_id || grupoParam || null;
-      const [dirOk] = targetGrupo
-        ? await conn.query(
-            `SELECT id FROM grupos WHERE id = ? AND director_id = ? AND activo = TRUE`,
-            [targetGrupo, req.usuario.id]
-          )
-        : [[]];
-      if (req.usuario.rol === 'docente' && !dirOk.length) {
-        await conn.rollback();
-        return res.status(403).json({ ok: false, mensaje: 'Solo puedes asignar profesores a las materias de tu propio curso o siendo administrador.' });
-      }
-      if (!['admin', 'superadmin'].includes(req.usuario.rol) && req.usuario.rol !== 'docente') {
-        await conn.rollback();
-        return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para asignar profesores.' });
-      }
-    }
-    // Un docente-director siempre asigna a su curso; no puede elegir otro.
-    if (req.usuario.rol === 'docente') {
-      const [dirRows] = await conn.query(
-        `SELECT id FROM grupos WHERE director_id = ? AND activo = TRUE LIMIT 1`,
-        [req.usuario.id]
-      );
-      grupoParam = dirRows.length ? dirRows[0].id : null;
-      if (materia.grupo_id && materia.grupo_id !== grupoParam) {
-        await conn.rollback();
-        return res.status(403).json({ ok: false, mensaje: 'Solo puedes asignar profesores a las materias de tu propio curso.' });
-      }
-    }
-
-    let grupoId = materia.grupo_id || grupoParam || null;
-    if (grupoParam && !materia.grupo_id) {
-      const [grupoRows] = await conn.query(
-        `SELECT g.id FROM grupos g
-         JOIN grados gr ON gr.id = g.grado_id
-         WHERE g.id = ? AND gr.institucion_id = ?`,
-        [grupoParam, req.usuario.institucion_id]
-      );
-      if (!grupoRows.length) {
-        await conn.rollback();
-        return res.status(400).json({ ok: false, mensaje: 'Ese curso no existe en tu institución.' });
-      }
+    const [gradoRows] = await conn.query(
+      `SELECT g.id FROM grados g
+       JOIN cursos c ON c.id = g.curso_id
+       WHERE g.id = ? AND c.institucion_id = ? AND g.activo = TRUE`,
+      [grado_id, req.usuario.institucion_id]
+    );
+    if (!gradoRows.length) {
+      await conn.rollback();
+      return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado en tu institución.' });
     }
 
     const [docenteRows] = await conn.query(
@@ -1147,8 +1084,13 @@ exports.agregarDocenteMateria = async (req, res) => {
       return res.status(404).json({ ok: false, mensaje: 'Ese docente no pertenece a tu institución.' });
     }
 
+    await conn.query(
+      `INSERT IGNORE INTO materias_grado (id, institucion_id, grado_id, materia_id)
+       VALUES (?, ?, ?, ?)`,
+      [randomUUID(), req.usuario.institucion_id, grado_id, materia.id]
+    );
     await _sincronizarDocenteMateria(conn, {
-      docenteId: docente_id, materiaId: req.params.id, grupoId, institucionId: req.usuario.institucion_id,
+      docenteId: docente_id, materiaId: req.params.id, gradoId: grado_id, institucionId: req.usuario.institucion_id,
     });
 
     await conn.commit();
@@ -1169,6 +1111,10 @@ exports.agregarDocenteMateria = async (req, res) => {
 // No se puede quitar al único profesor de una materia — hay que
 // asignar otro primero, o eliminar la materia completa.
 exports.quitarDocenteMateria = async (req, res) => {
+  const gradoId = req.query.grado_id;
+  if (!gradoId) {
+    return res.status(400).json({ ok: false, mensaje: 'grado_id es obligatorio.' });
+  }
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
@@ -1178,19 +1124,15 @@ exports.quitarDocenteMateria = async (req, res) => {
       await conn.rollback();
       return res.status(404).json({ ok: false, mensaje: 'Materia no encontrada.' });
     }
-    if (!(await _esDirectorDeMateria(conn, materia, req.usuario))) {
+    if (!(await _esDirectorDeMateria(conn, materia, req.usuario, gradoId))) {
       await conn.rollback();
-      return res.status(403).json({ ok: false, mensaje: 'Solo puedes quitar profesores de las materias de tu propio curso o siendo administrador.' });
+      return res.status(403).json({ ok: false, mensaje: 'Solo puedes quitar profesores de las materias de tu propio grado o siendo administrador.' });
     }
-
-    // Como la asignación puede ser (materia, curso) o general (sin curso),
-    // grupo_id en null significa "la asignación general de la materia".
-    const grupoId = req.query.grupo_id || materia.grupo_id || null;
 
     const [countRows] = await conn.query(
       `SELECT COUNT(DISTINCT docente_id) AS total FROM docentes_materias
-       WHERE materia_id = ? AND (grupo_id = ? OR (grupo_id IS NULL AND ? IS NULL))`,
-      [req.params.id, grupoId, grupoId]
+       WHERE materia_id = ? AND grado_id = ?`,
+      [req.params.id, gradoId]
     );
     if (countRows[0].total <= 1) {
       await conn.rollback();
@@ -1199,8 +1141,8 @@ exports.quitarDocenteMateria = async (req, res) => {
 
     await conn.query(
       `DELETE FROM docentes_materias
-       WHERE materia_id = ? AND docente_id = ? AND (grupo_id = ? OR (grupo_id IS NULL AND ? IS NULL))`,
-      [req.params.id, req.params.docenteId, grupoId, grupoId]
+       WHERE materia_id = ? AND docente_id = ? AND grado_id = ?`,
+      [req.params.id, req.params.docenteId, gradoId]
     );
 
     await conn.commit();
@@ -1470,22 +1412,23 @@ exports.eliminarPeriodo = async (req, res) => {
 };
 
 // ────────────────────────────────────────────────────────────
-//  HORARIOS (parrilla semanal por curso)
+//  HORARIOS (parrilla semanal por grado)
 //  Tabla `horarios`: una fila por franja (materia desde
-//  hora_inicio a hora_fin, en un dia_semana, del grupo).
+//  hora_inicio a hora_fin, en un dia_semana, del grado).
 //  La franja queda ligada al periodo activo de la institución.
 // ────────────────────────────────────────────────────────────
 
-// Valida que el grupo pertenece a la institución del usuario y
+// Valida que el grado pertenece a la institución del usuario y
 // devuelve su fila, o null. También sirve para autorizar al
-// director de curso (que no tiene rol admin pero sí dirige el grupo).
-async function _esMiGrupo(poolRef, grupoId, usuario) {
+// director de grado (que no tiene rol admin pero sí dirige el grado).
+async function _esMiGrado(poolRef, gradoId, usuario) {
   const [rows] = await poolRef.query(
-    `SELECT g.*, gr.nombre AS grado_nombre
-     FROM grupos g
-     JOIN grados gr ON gr.id = g.grado_id
+    `SELECT g.*, gr.numero AS curso_numero,
+            CONCAT(gr.numero, g.numero) AS codigo
+     FROM grados g
+     JOIN cursos gr ON gr.id = g.curso_id
      WHERE g.id = ? AND gr.institucion_id = ?`,
-    [grupoId, usuario.institucion_id]
+    [gradoId, usuario.institucion_id]
   );
   if (!rows.length) return null;
   const g = rows[0];
@@ -1495,35 +1438,36 @@ async function _esMiGrupo(poolRef, grupoId, usuario) {
   return g;
 }
 
-async function _grupoVisibleEnHorario(poolRef, grupoId, usuario) {
+async function _gradoVisibleEnHorario(poolRef, gradoId, usuario) {
   const [rows] = await poolRef.query(
-    `SELECT g.*, gr.nombre AS grado_nombre, gr.institucion_id
-     FROM grupos g
-     JOIN grados gr ON gr.id = g.grado_id
+    `SELECT g.*, gr.numero AS curso_numero, gr.institucion_id,
+            CONCAT(gr.numero, g.numero) AS codigo
+     FROM grados g
+     JOIN cursos gr ON gr.id = g.curso_id
      WHERE g.id = ?`,
-    [grupoId]
+    [gradoId]
   );
   if (!rows.length) return { ok: false, code: 404 };
-  const grupo = rows[0];
+  const grado = rows[0];
   if (['admin', 'superadmin'].includes(usuario.rol)) {
-    if (grupo.institucion_id !== usuario.institucion_id) return { ok: false, code: 404 };
-    return { ok: true, grupo };
+    if (grado.institucion_id !== usuario.institucion_id) return { ok: false, code: 404 };
+    return { ok: true, grado };
   }
-  if (grupo.institucion_id !== usuario.institucion_id) return { ok: false, code: 403 };
-  if (grupo.director_id === usuario.id) return { ok: true, grupo };
-  if (usuario.rol === 'docente' && await docentePerteneceAlGrupo(poolRef, usuario.id, grupoId)) {
-    return { ok: true, grupo };
+  if (grado.institucion_id !== usuario.institucion_id) return { ok: false, code: 403 };
+  if (grado.director_id === usuario.id) return { ok: true, grado };
+  if (usuario.rol === 'docente' && await docentePerteneceAlGrado(poolRef, usuario.id, gradoId)) {
+    return { ok: true, grado };
   }
   return { ok: false, code: 403 };
 }
 
 // Autorización para ver/editar un horario: admin/superadmin o el
-// director del curso. Devuelve el grupo o null con el motivo.
-function _autorizarHorario(grupo, usuario) {
+// director del grado. Devuelve el grado o null con el motivo.
+function _autorizarHorario(grado, usuario) {
   const esAdmin = ['admin', 'superadmin'].includes(usuario.rol);
-  const esDirector = usuario.rol === 'docente' && grupo.director_id === usuario.id;
+  const esDirector = usuario.rol === 'docente' && grado.director_id === usuario.id;
   if (!esAdmin && !esDirector) {
-    return { ok: false, code: 403, mensaje: 'Solo el director del curso o un administrador puede gestionar el horario.' };
+    return { ok: false, code: 403, mensaje: 'Solo el director del grado o un administrador puede gestionar el horario.' };
   }
   return { ok: true };
 }
@@ -1540,24 +1484,24 @@ function _normalizarHora(v) {
   return `${m[1].padStart(2, '0')}:${m[2]}`;
 }
 
-// GET /api/academico/horario?grupo_id=
-// Devuelve todas las franjas del grupo con nombres amigables.
+// GET /api/academico/horario?grado_id=
+// Devuelve todas las franjas del grado con nombres amigables.
 exports.listarHorario = async (req, res) => {
-  const { grupo_id } = req.query;
-  if (!grupo_id) return res.status(400).json({ ok: false, mensaje: 'grupo_id es obligatorio.' });
+  const { grado_id } = req.query;
+  if (!grado_id) return res.status(400).json({ ok: false, mensaje: 'grado_id es obligatorio.' });
 
   try {
-    const acceso = await _grupoVisibleEnHorario(pool, grupo_id, req.usuario);
+    const acceso = await _gradoVisibleEnHorario(pool, grado_id, req.usuario);
     if (!acceso.ok) {
       return res.status(acceso.code).json({
         ok: false,
-        mensaje: acceso.code === 404 ? 'Curso no encontrado en tu institución.' : 'No tienes acceso a este horario.',
+        mensaje: acceso.code === 404 ? 'Grado no encontrado en tu institución.' : 'No tienes acceso a este horario.',
       });
     }
-    const grupo = acceso.grupo;
+    const grado = acceso.grado;
 
     const [rows] = await pool.query(
-      `SELECT h.id, h.grupo_id, h.dia_semana, h.hora_inicio, h.hora_fin, h.aula,
+      `SELECT h.id, h.grado_id, h.dia_semana, h.hora_inicio, h.hora_fin, h.aula,
               h.materia_id, m.nombre AS materia_nombre, a.color_hex,
               h.docente_id, CONCAT(u.nombres, ' ', u.apellidos) AS docente_nombre,
               h.periodo_id, p.nombre AS periodo_nombre, p.anio_lectivo
@@ -1566,57 +1510,59 @@ exports.listarHorario = async (req, res) => {
        JOIN areas a ON a.id = m.area_id
        JOIN usuarios u ON u.id = h.docente_id
        LEFT JOIN periodos_academicos p ON p.id = h.periodo_id
-       WHERE h.grupo_id = ?
+       WHERE h.grado_id = ?
        ORDER BY h.dia_semana ASC, h.hora_inicio ASC`,
-      [grupo_id]
+      [grado_id]
     );
-    return res.json({ ok: true, grupo: { id: grupo.id, nombre: grupo.nombre, grado_nombre: grupo.grado_nombre }, franjas: rows });
+    return res.json({
+      ok: true,
+      grado: { id: grado.id, numero: grado.numero, curso_numero: grado.curso_numero, codigo: grado.codigo },
+      franjas: rows,
+    });
   } catch (err) {
     console.error('listarHorario:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
   }
 };
 
-// GET /api/academico/horario/materias?grupo_id=
-// Materias del curso (con sus docentes) para poblar el editor del
-// horario. Incluye las materias del curso más las "generales" de la
-// institución (sin curso), que el admin crea desde Materias.
+// GET /api/academico/horario/materias?grado_id=
+// Materias del grado (con sus docentes) para poblar el editor del
+// horario. Solo incluye las materias asignadas explícitamente al grado.
 exports.listarMateriasHorario = async (req, res) => {
-  const { grupo_id } = req.query;
-  if (!grupo_id) return res.status(400).json({ ok: false, mensaje: 'grupo_id es obligatorio.' });
+  const { grado_id } = req.query;
+  if (!grado_id) return res.status(400).json({ ok: false, mensaje: 'grado_id es obligatorio.' });
 
   try {
-    const acceso = await _grupoVisibleEnHorario(pool, grupo_id, req.usuario);
+    const acceso = await _gradoVisibleEnHorario(pool, grado_id, req.usuario);
     if (!acceso.ok) {
       return res.status(acceso.code).json({
         ok: false,
-        mensaje: acceso.code === 404 ? 'Curso no encontrado en tu institución.' : 'No tienes acceso a este horario.',
+        mensaje: acceso.code === 404 ? 'Grado no encontrado en tu institución.' : 'No tienes acceso a este horario.',
       });
     }
-    const grupo = acceso.grupo;
+    const grado = acceso.grado;
 
     const [materias] = await pool.query(
-      `SELECT m.id, m.nombre, a.color_hex, m.grupo_id
-       FROM materias m
+      `SELECT m.id, m.nombre, a.color_hex, mg.grado_id
+       FROM materias_grado mg
+       JOIN materias m ON m.id = mg.materia_id
        JOIN areas a ON a.id = m.area_id
-       WHERE m.institucion_id = ?
-         AND m.activa = TRUE
-         AND (m.grupo_id = ? OR m.grupo_id IS NULL)
-       ORDER BY (m.grupo_id = ?) DESC, m.nombre ASC`,
-      [req.usuario.institucion_id, grupo_id, grupo_id]
+       WHERE mg.grado_id = ? AND m.institucion_id = ? AND m.activa = TRUE
+       ORDER BY m.nombre ASC`,
+      [grado_id, req.usuario.institucion_id]
     );
 
     // Un solo query para todos los docentes de todas las materias del
-    // curso (IN), en vez de una consulta por materia (N+1).
+    // grado (IN), en vez de una consulta por materia (N+1).
     let conDocentes = materias;
     if (materias.length) {
       const [docs] = await pool.query(
         `SELECT dm.materia_id, dm.docente_id, CONCAT(u.nombres, ' ', u.apellidos) AS docente_nombre
          FROM docentes_materias dm
          JOIN usuarios u ON u.id = dm.docente_id
-         WHERE dm.materia_id IN (${materias.map(() => '?').join(',')})
+         WHERE dm.grado_id = ? AND dm.materia_id IN (${materias.map(() => '?').join(',')})
          GROUP BY dm.materia_id, dm.docente_id, u.nombres, u.apellidos`,
-        materias.map(m => m.id)
+        [grado_id, ...materias.map(m => m.id)]
       );
       const porMateria = new Map();
       for (const d of docs) {
@@ -1637,13 +1583,13 @@ exports.listarMateriasHorario = async (req, res) => {
 };
 
 // POST /api/academico/horario
-// Crea una franja: { grupo_id, materia_id, docente_id?, dia_semana,
+// Crea una franja: { grado_id, materia_id, docente_id?, dia_semana,
 //                    hora_inicio, hora_fin, aula? }
 exports.crearHorario = async (req, res) => {
-  const { grupo_id, materia_id, docente_id, dia_semana, hora_inicio, hora_fin, aula } = req.body;
+  const { grado_id, materia_id, docente_id, dia_semana, hora_inicio, hora_fin, aula } = req.body;
 
-  if (!grupo_id || !materia_id) {
-    return res.status(400).json({ ok: false, mensaje: 'curso y materia son obligatorios.' });
+  if (!grado_id || !materia_id) {
+    return res.status(400).json({ ok: false, mensaje: 'grado y materia son obligatorios.' });
   }
   const dia = Number(dia_semana);
   if (!Number.isInteger(dia) || dia < 1 || dia > 7) {
@@ -1665,28 +1611,27 @@ exports.crearHorario = async (req, res) => {
   try {
     await conn.beginTransaction();
 
-    const grupo = await _esMiGrupo(conn, grupo_id, req.usuario);
-    if (!grupo) {
+    const grado = await _esMiGrado(conn, grado_id, req.usuario);
+    if (!grado) {
       await conn.rollback();
-      return res.status(404).json({ ok: false, mensaje: 'Curso no encontrado en tu institución.' });
+      return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado en tu institución.' });
     }
-    const autoriz = _autorizarHorario(grupo, req.usuario);
+    const autoriz = _autorizarHorario(grado, req.usuario);
     if (!autoriz.ok) {
       await conn.rollback();
       return res.status(autoriz.code).json({ ok: false, mensaje: autoriz.mensaje });
     }
 
-    // La materia debe pertenecer al curso o ser una materia general de
-    // esta institución (sin curso, creada por el admin).
+    // La materia debe estar asignada explícitamente a este grado.
     const [mat] = await conn.query(
       `SELECT m.id FROM materias m
-       WHERE m.id = ? AND m.institucion_id = ? AND m.activa = TRUE
-         AND (m.grupo_id = ? OR m.grupo_id IS NULL)`,
-      [materia_id, req.usuario.institucion_id, grupo_id]
+       JOIN materias_grado mg ON mg.materia_id = m.id AND mg.grado_id = ?
+       WHERE m.id = ? AND m.institucion_id = ? AND m.activa = TRUE`,
+      [grado_id, materia_id, req.usuario.institucion_id]
     );
     if (!mat.length) {
       await conn.rollback();
-      return res.status(400).json({ ok: false, mensaje: 'Esa materia no pertenece al curso ni es una materia general de la institución.' });
+      return res.status(400).json({ ok: false, mensaje: 'Esa materia no está asignada a este grado.' });
     }
 
     // Periodo activo (obligatorio para poder guardar)
@@ -1698,15 +1643,14 @@ exports.crearHorario = async (req, res) => {
     // Usa el primer periodo del año vigente (suele ser el activo)
     const periodoId = periodos[0].id;
 
-    // Docente: si no viene, usa el primer docente asignado a la materia
-    // (en el curso o como general). Si viene, debe estar asignado.
+    // Docente: si no viene, usa el primer docente asignado a la materia en este grado.
     let docId = docente_id || null;
     if (!docId) {
       const [dms] = await conn.query(
         `SELECT docente_id FROM docentes_materias
-         WHERE materia_id = ? AND (grupo_id = ? OR grupo_id IS NULL)
+         WHERE materia_id = ? AND grado_id = ?
          LIMIT 1`,
-        [materia_id, grupo_id]
+        [materia_id, grado_id]
       );
       docId = dms.length ? dms[0].docente_id : null;
     }
@@ -1717,23 +1661,23 @@ exports.crearHorario = async (req, res) => {
     if (docente_id) {
       const [asig] = await conn.query(
         `SELECT 1 FROM docentes_materias
-         WHERE materia_id = ? AND docente_id = ? AND (grupo_id = ? OR grupo_id IS NULL)
+         WHERE materia_id = ? AND docente_id = ? AND grado_id = ?
          LIMIT 1`,
-        [materia_id, docente_id, grupo_id]
+        [materia_id, docente_id, grado_id]
       );
       if (!asig.length) {
         await conn.rollback();
-        // Ronda F (F3): distinguir "el profesor es de otro curso" de "la
+        // Ronda F (F3): distinguir "el profesor es de otro grado" de "la
         // materia no tiene a nadie" — antes ambos decían "La materia no
         // tiene profesor asignado", confundiendo al usuario.
-        const [otroCurso] = await conn.query(
+        const [otroGrado] = await conn.query(
           `SELECT 1 FROM docentes_materias WHERE materia_id = ? AND docente_id = ? LIMIT 1`,
           [materia_id, docente_id]
         );
         return res.status(400).json({
           ok: false,
-          mensaje: otroCurso.length
-            ? 'Ese profesor está asignado a la materia en otro curso. Elige un profesor asignado a este curso o asígnalo a este curso desde la pestaña Materias.'
+          mensaje: otroGrado.length
+            ? 'Ese profesor está asignado a la materia en otro grado. Elige un profesor asignado a este grado o asígnalo a este grado desde la pestaña Materias.'
             : 'La materia no tiene profesor asignado. Asígnalo desde la pestaña Materias.',
         });
       }
@@ -1755,17 +1699,17 @@ exports.crearHorario = async (req, res) => {
     }
 
     // Ronda F (F2): ninguna franja puede traslaparse con otra del mismo
-    // curso y día (una clase hasta las 8:30 y otra desde las 8:15 se
+    // grado y día (una clase hasta las 8:30 y otra desde las 8:15 se
     // cruzaban sin error y "compartían casilla" en la parrilla). Se
     // valida dentro del periodo activo de la institución.
     const [cruces] = await conn.query(
       `SELECT h.hora_inicio, h.hora_fin, m.nombre AS materia_nombre
        FROM horarios h
        JOIN materias m ON m.id = h.materia_id
-       WHERE h.grupo_id = ? AND h.dia_semana = ? AND h.periodo_id = ?
+       WHERE h.grado_id = ? AND h.dia_semana = ? AND h.periodo_id = ?
          AND h.hora_inicio < ? AND h.hora_fin > ?
        LIMIT 1`,
-      [grupo_id, dia, periodoId, hf, hi]
+      [grado_id, dia, periodoId, hf, hi]
     );
     if (cruces.length) {
       await conn.rollback();
@@ -1779,9 +1723,9 @@ exports.crearHorario = async (req, res) => {
 
     const id = randomUUID();
     await conn.query(
-      `INSERT INTO horarios (id, grupo_id, materia_id, docente_id, dia_semana, hora_inicio, hora_fin, aula, periodo_id)
+      `INSERT INTO horarios (id, grado_id, materia_id, docente_id, dia_semana, hora_inicio, hora_fin, aula, periodo_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, grupo_id, materia_id, docId, dia, hi, hf, aula || null, periodoId]
+      [id, grado_id, materia_id, docId, dia, hi, hf, aula || null, periodoId]
     );
 
     await conn.commit();
@@ -1803,20 +1747,20 @@ exports.actualizarHorario = async (req, res) => {
   const { materia_id, docente_id, dia_semana, hora_inicio, hora_fin, aula } = req.body;
 
   try {
-    // Buscar la franja y su grupo (para validar permiso del director)
+    // Buscar la franja y su grado (para validar permiso del director)
     const [filaRows] = await pool.query(
-      `SELECT h.*, g.director_id, g.id AS grupo_id
+      `SELECT h.*, g.director_id, g.id AS grado_id
        FROM horarios h
-       JOIN grupos g ON g.id = h.grupo_id
-       JOIN grados gr ON gr.id = g.grado_id
+       JOIN grados g ON g.id = h.grado_id
+       JOIN cursos gr ON gr.id = g.curso_id
        WHERE h.id = ? AND gr.institucion_id = ?`,
       [req.params.id, req.usuario.institucion_id]
     );
     if (!filaRows.length) return res.status(404).json({ ok: false, mensaje: 'Franja no encontrada.' });
 
     const fila = filaRows[0];
-    const grupo = { id: fila.grupo_id, director_id: fila.director_id, rol: req.usuario.rol };
-    const autoriz = _autorizarHorario(grupo, req.usuario);
+    const grado = { id: fila.grado_id, director_id: fila.director_id, rol: req.usuario.rol };
+    const autoriz = _autorizarHorario(grado, req.usuario);
     if (!autoriz.ok) return res.status(autoriz.code).json({ ok: false, mensaje: autoriz.mensaje });
 
     const dia = dia_semana !== undefined ? Number(dia_semana) : fila.dia_semana;
@@ -1842,17 +1786,16 @@ exports.actualizarHorario = async (req, res) => {
       }
     }
 
-    // Si cambia la materia, validar que pertenece al mismo grupo o es
-    // una materia general de la institución
+    // Si cambia la materia, validar que esté asignada a este grado.
     let newMateria = materia_id !== undefined ? materia_id : fila.materia_id;
     if (materia_id && materia_id !== fila.materia_id) {
       const [mat] = await pool.query(
-        `SELECT id FROM materias
-         WHERE id = ? AND institucion_id = ? AND activa = TRUE
-           AND (grupo_id = ? OR grupo_id IS NULL)`,
-        [materia_id, req.usuario.institucion_id, fila.grupo_id]
+        `SELECT m.id FROM materias m
+         JOIN materias_grado mg ON mg.materia_id = m.id AND mg.grado_id = ?
+         WHERE m.id = ? AND m.institucion_id = ? AND m.activa = TRUE`,
+        [fila.grado_id, materia_id, req.usuario.institucion_id]
       );
-      if (!mat.length) return res.status(400).json({ ok: false, mensaje: 'Esa materia no pertenece al curso ni es una materia general de la institución.' });
+      if (!mat.length) return res.status(400).json({ ok: false, mensaje: 'Esa materia no está asignada a este grado.' });
     }
 
     const nuevoDocente = docente_id !== undefined ? docente_id : fila.docente_id;
@@ -1860,33 +1803,33 @@ exports.actualizarHorario = async (req, res) => {
     // El docente de la franja debe estar asignado a la materia resultante.
     const [asig] = await pool.query(
       `SELECT 1 FROM docentes_materias
-       WHERE materia_id = ? AND docente_id = ? AND (grupo_id = ? OR grupo_id IS NULL)
+       WHERE materia_id = ? AND docente_id = ? AND grado_id = ?
        LIMIT 1`,
-      [newMateria, nuevoDocente, fila.grupo_id]
+      [newMateria, nuevoDocente, fila.grado_id]
     );
     if (!asig.length) {
-      const [otroCurso] = await pool.query(
+      const [otroGrado] = await pool.query(
         `SELECT 1 FROM docentes_materias WHERE materia_id = ? AND docente_id = ? LIMIT 1`,
         [newMateria, nuevoDocente]
       );
       return res.status(400).json({
         ok: false,
-        mensaje: otroCurso.length
-          ? 'Ese profesor está asignado a la materia en otro curso. Elige un profesor asignado a este curso o asígnalo a este curso desde la pestaña Materias.'
+        mensaje: otroGrado.length
+          ? 'Ese profesor está asignado a la materia en otro grado. Elige un profesor asignado a este grado o asígnalo a este grado desde la pestaña Materias.'
           : 'Ese profesor no está asignado a la materia. Asígnalo desde la pestaña Materias.',
       });
     }
 
     // Ronda F (F2): tampoco al editar puede quedar traslapada con otra
-    // franja del mismo curso y día (excluyendo esta misma).
+    // franja del mismo grado y día (excluyendo esta misma).
     const [cruces] = await pool.query(
       `SELECT h.hora_inicio, h.hora_fin, m.nombre AS materia_nombre
        FROM horarios h
        JOIN materias m ON m.id = h.materia_id
-       WHERE h.grupo_id = ? AND h.dia_semana = ? AND h.periodo_id = ? AND h.id <> ?
+       WHERE h.grado_id = ? AND h.dia_semana = ? AND h.periodo_id = ? AND h.id <> ?
          AND h.hora_inicio < ? AND h.hora_fin > ?
        LIMIT 1`,
-      [fila.grupo_id, dia, fila.periodo_id, req.params.id, hf, hi]
+      [fila.grado_id, dia, fila.periodo_id, req.params.id, hf, hi]
     );
     if (cruces.length) {
       const c = cruces[0];
@@ -1918,18 +1861,18 @@ exports.actualizarHorario = async (req, res) => {
 exports.eliminarHorario = async (req, res) => {
   try {
     const [filaRows] = await pool.query(
-      `SELECT h.*, g.director_id, g.id AS grupo_id
+      `SELECT h.*, g.director_id, g.id AS grado_id
        FROM horarios h
-       JOIN grupos g ON g.id = h.grupo_id
-       JOIN grados gr ON gr.id = g.grado_id
+       JOIN grados g ON g.id = h.grado_id
+       JOIN cursos gr ON gr.id = g.curso_id
        WHERE h.id = ? AND gr.institucion_id = ?`,
       [req.params.id, req.usuario.institucion_id]
     );
     if (!filaRows.length) return res.status(404).json({ ok: false, mensaje: 'Franja no encontrada.' });
 
     const fila = filaRows[0];
-    const grupo = { id: fila.grupo_id, director_id: fila.director_id, rol: req.usuario.rol };
-    const autoriz = _autorizarHorario(grupo, req.usuario);
+    const grado = { id: fila.grado_id, director_id: fila.director_id, rol: req.usuario.rol };
+    const autoriz = _autorizarHorario(grado, req.usuario);
     if (!autoriz.ok) return res.status(autoriz.code).json({ ok: false, mensaje: autoriz.mensaje });
 
     await pool.query(`DELETE FROM horarios WHERE id = ?`, [req.params.id]);
@@ -2065,66 +2008,66 @@ exports.eliminarHoraInstitucion = async (req, res) => {
 };
 
 // ────────────────────────────────────────────────────────────
-//  MATERIAS POR CURSO  (Ronda E1)
-//  El curso tiene su propio conjunto de materias (tabla materias_curso).
+//  MATERIAS POR GRADO  (Ronda E1)
+//  El grado tiene su propio conjunto de materias (tabla materias_grado).
 //  El catálogo disponible es el de las materias generales de la institución.
 // ────────────────────────────────────────────────────────────
 
-// Verifica que el grupo pertenezca a la institución y devuelve { id, codigo, grado_nombre, grupo_nombre }.
-async function _grupoDeInstitucion(grupoId, institucionId) {
+// Verifica que el grado pertenezca a la institución y devuelve { id, codigo, curso_numero, grado_numero }.
+async function _gradoDeInstitucion(gradoId, institucionId) {
   const [rows] = await pool.query(
-    `SELECT g.id, g.nombre AS grupo_nombre, gr.nombre AS grado_nombre
-       FROM grupos g
-       JOIN grados gr ON gr.id = g.grado_id
+    `SELECT g.id, g.numero AS grado_numero, gr.numero AS curso_numero
+       FROM grados g
+       JOIN cursos gr ON gr.id = g.curso_id
       WHERE g.id = ? AND gr.institucion_id = ?`,
-    [grupoId, institucionId]
+    [gradoId, institucionId]
   );
   return rows[0] || null;
 }
 
-// GET /api/academico/grupos/:id/materias
+// GET /api/academico/grados/:id/materias
 // Devuelve el catálogo de materias generales de la institución con un flag
-// `asignada` que indica si la materia ya está vinculada a este curso.
-exports.listarMateriasCurso = async (req, res) => {
+// `asignada` que indica si la materia ya está vinculada a este grado.
+exports.listarMateriasGrado = async (req, res) => {
   try {
     const institucionId = req.usuario.institucion_id;
     if (!institucionId) {
       return res.status(400).json({ ok: false, mensaje: 'Tu sesión no está ligada a una institución.' });
     }
-    const grupo = await _grupoDeInstitucion(req.params.id, institucionId);
-    if (!grupo) return res.status(404).json({ ok: false, mensaje: 'Curso no encontrado.' });
+    const grado = await _gradoDeInstitucion(req.params.id, institucionId);
+    if (!grado) return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado.' });
 
     const [rows] = await pool.query(
       `SELECT m.id, m.nombre, m.descripcion, m.activa,
               a.id AS area_id, a.nombre AS area_nombre, a.color_hex,
               EXISTS(
-                SELECT 1 FROM materias_curso mc
-                 WHERE mc.materia_id = m.id AND mc.grupo_id = ?
+                SELECT 1 FROM materias_grado mc
+                 WHERE mc.materia_id = m.id AND mc.grado_id = ?
               ) AS asignada
          FROM materias m
          LEFT JOIN areas a ON a.id = m.area_id
         WHERE m.institucion_id = ?
         ORDER BY a.nombre ASC, m.nombre ASC`,
-      [grupo.id, institucionId]
+      [grado.id, institucionId]
     );
 
     return res.json({
       ok: true,
-      grupo: { id: grupo.id, codigo: `${grupo.grado_nombre}${grupo.grupo_nombre}` },
+      grado: { id: grado.id, codigo: `${grado.curso_numero}${grado.grado_numero}` },
       total: rows.length,
       materias: rows.map(r => ({ ...r, asignada: !!r.asignada })),
     });
   } catch (err) {
-    console.error('listarMateriasCurso:', err.message);
+    console.error('listarMateriasGrado:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
   }
 };
 
-// PUT /api/academico/grupos/:id/materias  { materia_ids: [] }
-// Reemplaza el conjunto de materias del curso por el enviado.
-exports.guardarMateriasCurso = async (req, res) => {
+// PUT /api/academico/grados/:id/materias  { materia_ids: [] }
+// Reemplaza el conjunto de materias del grado por el enviado.
+exports.guardarMateriasGrado = async (req, res) => {
   const institucionId = req.usuario.institucion_id;
-  const grupoId = req.params.id;
+  const gradoId = req.params.id;
   const idsRecibidos = Array.isArray(req.body.materia_ids) ? req.body.materia_ids : null;
   if (!institucionId) {
     return res.status(400).json({ ok: false, mensaje: 'Tu sesión no está ligada a una institución.' });
@@ -2137,10 +2080,10 @@ exports.guardarMateriasCurso = async (req, res) => {
   try {
     await conexion.beginTransaction();
 
-    const grupo = await _grupoDeInstitucion(grupoId, institucionId);
-    if (!grupo) {
+    const grado = await _gradoDeInstitucion(gradoId, institucionId);
+    if (!grado) {
       await conexion.rollback();
-      return res.status(404).json({ ok: false, mensaje: 'Curso no encontrado.' });
+      return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado.' });
     }
 
     // Solo se aceptan materias que pertenezcan a la institución.
@@ -2156,30 +2099,30 @@ exports.guardarMateriasCurso = async (req, res) => {
     // Borra las que ya no van y agrega las nuevas.
     if (idsValidos.length) {
       await conexion.query(
-        `DELETE FROM materias_curso WHERE grupo_id = ? AND materia_id NOT IN (?)`,
-        [grupoId, idsValidos]
+        `DELETE FROM materias_grado WHERE grado_id = ? AND materia_id NOT IN (?)`,
+        [gradoId, idsValidos]
       );
     } else {
-      await conexion.query(`DELETE FROM materias_curso WHERE grupo_id = ?`, [grupoId]);
+      await conexion.query(`DELETE FROM materias_grado WHERE grado_id = ?`, [gradoId]);
     }
 
     for (const materiaId of idsValidos) {
       await conexion.query(
-        `INSERT IGNORE INTO materias_curso (id, institucion_id, grupo_id, materia_id)
+        `INSERT IGNORE INTO materias_grado (id, institucion_id, grado_id, materia_id)
          VALUES (?, ?, ?, ?)`,
-        [randomUUID(), institucionId, grupoId, materiaId]
+        [randomUUID(), institucionId, gradoId, materiaId]
       );
     }
 
     await conexion.commit();
     return res.json({
       ok: true,
-      mensaje: `Materias del curso actualizadas (${idsValidos.length}).`,
+      mensaje: `Materias del grado actualizadas (${idsValidos.length}).`,
       total: idsValidos.length,
     });
   } catch (err) {
     await conexion.rollback();
-    console.error('guardarMateriasCurso:', err.message);
+    console.error('guardarMateriasGrado:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });
   } finally {
     conexion.release();

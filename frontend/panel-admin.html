@@ -36,7 +36,6 @@
   html[data-ui-motion="1"] *,html[data-ui-motion="1"] *::before,html[data-ui-motion="1"] *::after{animation:none !important;transition:none !important}
   html[data-ui-density="1"] .main{padding-top:0.6rem;gap:0.7rem}
   html[data-ui-density="1"] .topbar{padding-top:0.5rem;padding-bottom:0.5rem}
-  html[data-ui-density="1"] .sidebar{padding-top:0.8rem;padding-bottom:0.8rem}
   html[data-ui-density="1"] th,html[data-ui-density="1"] td{padding-top:0.2rem !important;padding-bottom:0.2rem !important}
   html[data-ui-density="1"] .modal{padding:1.25rem !important}
   html[data-ui-density="1"] .card-header{margin-bottom:0.5rem}
@@ -52,7 +51,7 @@
   html[data-ui-radius="0"]{--r-sm:3px;--r-md:6px;--r-lg:10px;--r-xl:14px}
   html[data-ui-radius="2"]{--r-sm:10px;--r-md:18px;--r-lg:26px;--r-xl:36px}
   </style>
-  <style>html.shell .sidebar{display:none}html.shell .topbar{display:flex;background:transparent;border:0;box-shadow:none;padding:0 0 0.6rem;justify-content:flex-end;align-items:center}html.shell .topbar>:first-child{display:none}html.shell .main{margin-left:0;padding:1rem;min-height:100vh}html.shell .btn[title="Ajustes y personalización"]{display:none}html.shell #btnFondo{display:none}html.shell .btn[title="Notificaciones"]{display:none}html.shell .btn[onclick="cerrarSesion()"]{display:none}</style>
+  <style>html.shell .topbar{display:flex;background:transparent;border:0;box-shadow:none;padding:0 0 0.6rem;justify-content:flex-end;align-items:center}html.shell .topbar>:first-child{display:none}html.shell .main{margin-left:0;padding:1rem;min-height:100vh}html.shell .btn[title="Ajustes y personalización"]{display:none}html.shell #btnFondo{display:none}html.shell .btn[title="Notificaciones"]{display:none}html.shell .btn[onclick="cerrarSesion()"]{display:none}</style>
   <script>if(/[?&]shell=1/.test(location.search))document.documentElement.className+=' shell';</script>
 <style>
   /* SIA · Ajustes y personalización (overlay en todas las páginas) */
@@ -396,113 +395,6 @@ var miniFondos = '';
     }
 
     /* ════════════════════════════════
-       SIDEBAR
-    ════════════════════════════════ */
-    .sidebar {
-      position: fixed; top: 0; left: 0; bottom: 0;
-      width: 230px; z-index: 100;
-      display: flex; flex-direction: column;
-      padding: 1.5rem 1rem;
-      background: var(--sidebar-bg);
-      backdrop-filter: var(--blur-strong);
-      -webkit-backdrop-filter: var(--blur-strong);
-      border-right: 1px solid var(--glass-border);
-    }
-
-    .sidebar-logo {
-      display: flex; align-items: center; gap: 0.75rem;
-      padding: 0.5rem 0.5rem 0;
-      margin-bottom: 0.6rem;
-    }
-    .sidebar-logo img {
-      width: 38px; height: 38px; object-fit: contain;
-      filter: drop-shadow(0 0 8px rgba(147,197,253,0.5));
-    }
-    .logo-fallback {
-      width: 38px; height: 38px; border-radius: 10px;
-      background: linear-gradient(135deg,var(--blue),var(--purple));
-      display: flex; align-items: center; justify-content: center;
-      font-family: var(--font-d); font-weight: 800; font-size: 17px; color: white;
-    }
-    .logo-txt { line-height: 1; }
-    .logo-txt .sigla {
-      font-family: var(--font-d); font-size: 1.5rem; font-weight: 800;
-      background: linear-gradient(135deg, var(--blue-light), #C4B5FD);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-      background-clip: text; letter-spacing: -0.5px;
-    }
-    .logo-txt .rol {
-      font-size: 0.62rem; font-weight: 600; letter-spacing: 0.10em;
-      text-transform: uppercase; color: var(--text-3); margin-top: 1px;
-    }
-    .sidebar-inst {
-      font-size: 0.72rem; font-weight: 700; color: var(--blue-light);
-      padding: 0 0.6rem; margin-bottom: 1.4rem;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-
-    .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-
-    .nav-section {
-      font-size: 0.60rem; font-weight: 700; letter-spacing: 0.10em;
-      text-transform: uppercase; color: var(--text-3);
-      padding: 1rem 0.6rem 0.4rem;
-    }
-
-    .nav-item {
-      display: flex; align-items: center; gap: 0.65rem;
-      padding: 0.6rem 0.75rem; border-radius: var(--r-md);
-      font-size: 0.84rem; font-weight: 500; color: var(--text-2);
-      cursor: pointer; text-decoration: none;
-      transition: background 150ms, color 150ms;
-      position: relative; white-space: nowrap; overflow: hidden;
-    }
-    .nav-item:hover { background: var(--glass-bg); color: var(--text-1); }
-    .nav-item.activo {
-      background: rgba(59,130,246,0.22);
-      color: var(--blue-light);
-      border: 1px solid rgba(59,130,246,0.30);
-    }
-    .nav-item.activo::before {
-      content: '';
-      position: absolute; left: -16px; top: 50%; transform: translateY(-50%);
-      width: 3px; height: 55%; background: var(--blue); border-radius: 0 2px 2px 0;
-    }
-    .nav-icon { width: 16px; height: 16px; flex-shrink: 0; }
-    .notif-badge {
-      margin-left: auto; display: inline-flex; align-items: center; justify-content: center;
-      width: 18px; height: 18px; border-radius: 50%;
-      background: var(--amber); color: #000; font-size: 0.65rem; font-weight: 800;
-    }
-
-    .sidebar-profile {
-      margin-top: auto;
-      border-top: 1px solid var(--glass-border);
-      padding-top: 1rem;
-      display: flex; align-items: center; gap: 0.65rem;
-      padding: 0.75rem 0.5rem;
-      border-radius: var(--r-md);
-      cursor: pointer;
-      transition: background 150ms;
-    }
-    .sidebar-profile:hover { background: var(--glass-bg); }
-    .avatar-sm {
-      width: 34px; height: 34px; border-radius: var(--r-full);
-      border: 2px solid var(--glass-border);
-      background: rgba(59,130,246,0.25);
-      display: flex; align-items: center; justify-content: center;
-      font-family: var(--font-d); font-weight: 700; font-size: 13px;
-      color: var(--blue-light); flex-shrink: 0; overflow: hidden;
-    }
-    .avatar-sm img { width: 100%; height: 100%; object-fit: cover; }
-    .profile-info { overflow: hidden; }
-    .profile-name {
-      font-size: 0.82rem; font-weight: 600; color: var(--text-1);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .profile-role { font-size: 0.68rem; color: var(--text-3); margin-top: 1px; }
-
-    /* ════════════════════════════════
        MAIN
     ════════════════════════════════ */
     .main {
@@ -672,89 +564,20 @@ var miniFondos = '';
       .grid-stats { grid-template-columns: repeat(2,1fr); }
     }
     @media (max-width: 760px) {
-      .sidebar { display: none; }
       .main { margin-left: 0; padding: 1rem; }
       .grid-stats { grid-template-columns: 1fr 1fr; }
     }
   </style>
   <script src="sia-sesion.js"></script>
   <script src="sia-utils.js"></script>
+  <link rel="stylesheet" href="css/sidebar.css">
 </head>
 <body>
+<script src="js/sidebar.js"></script>
 
 <!-- ════════ FONDO ════════ -->
 <div class="sia-fondo" id="siaFondo"></div>
 
-<!-- ════════ SIDEBAR ════════ -->
-<aside class="sidebar">
-
-  <div class="sidebar-logo">
-<img src="static/logo/SIA_LOGO.svg?v=2" id="logoInstImg" alt="SIA"
-         onerror="this.style.display='none'; document.getElementById('logoFb').style.display='flex'" />
-    <div class="logo-fallback" id="logoFb" style="display:none">S</div>
-    <input type="file" id="inputLogoInst" accept="image/jpeg,image/png,image/webp" style="display:none">
-    <div class="logo-txt">
-      <div class="sigla">SIA</div>
-      <div class="rol">Administrador</div>
-    </div>
-  </div>
-  <div class="sidebar-inst" id="sidebarInst">Mi institución</div>
-
-  <nav class="sidebar-nav">
-    <div class="nav-section">Principal</div>
-
-    <a class="nav-item activo" id="navDocentes" href="#docentes" data-sec="docentes">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-      </svg>
-      Docentes
-    </a>
-
-    <a class="nav-item" id="navAcademico" href="#academico" data-sec="academico">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 3 3 6 3s6-1 6-3v-5"/>
-      </svg>
-      Gestión académica
-    </a>
-
-    <a class="nav-item" id="navCalendario" href="#calendario" data-sec="calendario">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/>
-      </svg>
-      Calendario
-    </a>
-
-<a class="nav-item" id="navDashboard" href="#dashboard" data-sec="dashboard">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
-      </svg>
-      Dashboard
-    </a>
-
-    <a class="nav-item" id="navPromocion" href="#promocion" data-sec="promocion">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/>
-      </svg>
-      Promoción y cierre de año
-    </a>
-
-    <a class="nav-item" id="navConfiguracion" href="#configuracion" data-sec="configuracion">
-      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33 2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33z"/>
-      </svg>
-      Configuración institucional
-    </a>
-  </nav>
-
-  <div class="sidebar-profile" id="btnPerfil">
-    <div class="avatar-sm" id="sidebarAvatar">A</div>
-    <div class="profile-info">
-      <div class="profile-name" id="perfilNombre">Administrador</div>
-      <div class="profile-role">Ver perfil</div>
-    </div>
-  </div>
-
-</aside>
 
 <!-- ════════ MAIN ════════ -->
 <main class="main">
@@ -867,7 +690,7 @@ var miniFondos = '';
       <div class="card-header">
         <div>
           <div class="card-titulo">Promoción / cierre de año</div>
-          <div class="card-sub">Promueve las matrículas activas de todos los grupos al siguiente año lectivo. El histórico nunca se borra: las filas del año que cierra quedan como "promovido".</div>
+          <div class="card-sub">Promueve las matrículas activas de todos los grados al siguiente año lectivo. El histórico nunca se borra: las filas del año que cierra quedan como "promovido".</div>
         </div>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:0.5rem 0 0.8rem">
@@ -882,7 +705,7 @@ var miniFondos = '';
     <div class="glass ani" id="promoPanel" style="animation-delay:140ms;display:none">
       <div class="card-header">
         <div>
-          <div class="card-titulo">Grupos a promocionar</div>
+          <div class="card-titulo">Grados a promocionar</div>
           <div class="card-sub" id="promoResumenSub"></div>
         </div>
       </div>
@@ -890,7 +713,7 @@ var miniFondos = '';
         <table>
           <thead>
             <tr>
-              <th>Curso actual</th>
+              <th>Grado actual (Curso + Grado)</th>
               <th>Activos</th>
               <th>Destino en el año siguiente</th>
               <th style="width:230px">Copiar materias / docentes</th>
@@ -1019,10 +842,10 @@ let fondoTemporal   = fondoActual;
   /* SPA: navegación por secciones sin recargar el panel */
   var SECCIONES = {
     docentes:    { pag: null,              t: 'Docentes',          s: 'Agrega docentes a tu institución' },
-    academico:   { pag: 'academico.html',  t: 'Gestión académica', s: 'Cursos y materias de tu institución' },
+    academico:   { pag: 'academico.html',  t: 'Gestión académica', s: 'Grados y materias de tu institución' },
     calendario:  { pag: 'calendario.html', t: 'Calendario',        s: 'Eventos y cierres del periodo' },
     dashboard:   { pag: 'dashboard.html',  t: 'Dashboard',         s: 'Resumen general de tu institución' },
-    promocion:   { pag: null,              t: 'Promoción y cierre de año', s: 'Promueve todo el curso al siguiente año lectivo sin perder histórico' },
+    promocion:   { pag: null,              t: 'Promoción y cierre de año', s: 'Promueve todo el grado al siguiente año lectivo sin perder histórico' },
     configuracion: { pag: null,            t: 'Configuración institucional', s: 'Define el umbral de aprobación de tu institución' },
   };
   var spaHost  = document.getElementById('spaHost');
@@ -1476,15 +1299,15 @@ async function verPrevia() {
       info.style.color = 'var(--text-3)';
     }
 
-    if (!data.grupos || !data.grupos.length) {
-      info.innerHTML = 'No hay grupos con matrículas activas para promocionar.';
+    if (!data.grados || !data.grados.length) {
+      info.innerHTML = 'No hay grados con matrículas activas para promocionar.';
       panel.style.display = 'none';
       return;
     }
 
     pintarTablaPrevia(data);
     document.getElementById('promoResumenSub').textContent =
-      `Grupos: ${data.resumen.grupos} · Estudiantes: ${data.resumen.estudiantes} · Destinos a crear: ${data.resumen.destinos_a_crear}`;
+      `Grados: ${data.resumen.grados} · Estudiantes: ${data.resumen.estudiantes} · Destinos a crear: ${data.resumen.destinos_a_crear}`;
     panel.style.display = '';
   } catch (err) {
     info.textContent = '❌ ' + err.message;
@@ -1494,36 +1317,38 @@ async function verPrevia() {
 
 function opcionesDestino(g, data) {
   const destinos = data.destinos_disponibles || [];
-  let opts = `<option value="auto">${g.destino.crear ? 'Crear ' : 'Usar '}${g.destino.grado_nombre}${g.destino.nombre} (${data.anio_destino})</option>`;
+  let opts = g.destino
+    ? `<option value="auto">${g.destino.crear ? 'Crear ' : 'Usar '}Curso ${g.destino.curso_numero} · Grado ${g.destino.grado_numero} (${g.destino.curso_numero}${g.destino.grado_numero})</option>`
+    : '<option value="auto" disabled>No hay siguiente curso disponible</option>';
 
-  const porGrado = {};
+  const porCurso = {};
   destinos.forEach(d => {
-    (porGrado[d.grado_nombre] = porGrado[d.grado_nombre] || []).push(d);
+    (porCurso[d.curso_numero] = porCurso[d.curso_numero] || []).push(d);
   });
-  Object.keys(porGrado).sort().forEach(gn => {
-    porGrado[gn].forEach(d => {
-      if (g.destino && g.destino.grupo_id === d.grupo_id) return;
-      opts += `<option value="id:${d.grupo_id}">Usar ${gn}${d.nombre} (${d.anio_lectivo})</option>`;
+  Object.keys(porCurso).sort().forEach(gn => {
+    porCurso[gn].forEach(d => {
+      if (g.destino && g.destino.grado_id === d.grado_id) return;
+      opts += `<option value="id:${d.grado_id}">Usar Curso ${gn} · Grado ${d.grado_numero} (${gn}${d.grado_numero})</option>`;
     });
   });
-  opts += `<option value="otro">Otro curso (escribe el código):</option>`;
+  opts += `<option value="otro">Otro grado (escribe el código Curso + Grado)</option>`;
   return opts;
 }
 
 function pintarTablaPrevia(data) {
-  const rows = data.grupos.map(g => `
-    <tr data-origen="${g.grupo_id}">
-      <td style="color:var(--text-1);font-size:0.82rem">${g.grado_nombre}${g.nombre} <span style="color:var(--text-3);font-size:0.72rem">(${g.anio_lectivo})</span></td>
+  const rows = data.grados.map(g => `
+    <tr data-origen="${g.grado_id}">
+      <td style="color:var(--text-1);font-size:0.82rem">Curso ${g.curso_numero} · Grado ${g.grado_numero} (${g.curso_numero}${g.grado_numero}) <span style="color:var(--text-3);font-size:0.72rem">(${g.anio_lectivo})</span></td>
       <td style="color:var(--text-2);font-size:0.82rem">${g.cantidad}</td>
       <td style="font-size:0.82rem">
         <select class="promo-destino" style="padding:0.4rem 0.6rem;border-radius:8px;border:1px solid var(--glass-border,rgba(255,255,255,0.15));background:rgba(255,255,255,0.04);color:var(--text-1);max-width:260px">
           ${opcionesDestino(g, data)}
         </select>
-        <input type="text" class="promo-codigo" placeholder="Ej. 601" disabled
+        <input type="text" class="promo-codigo" aria-label="Código del grado destino: Curso + Grado" placeholder="Ej. 601" disabled
                style="margin-left:6px;width:88px;padding:0.4rem 0.6rem;border-radius:8px;border:1px solid var(--glass-border,rgba(255,255,255,0.15));background:rgba(255,255,255,0.04);color:var(--text-1)">
       </td>
       <td style="text-align:center">
-        <input type="checkbox" class="promo-copiar" title="Copiar la asignación de materias/docentes del curso actual al destino">
+        <input type="checkbox" class="promo-copiar" title="Copiar la asignación de materias/docentes del grado actual al destino">
       </td>
     </tr>`).join('');
 
@@ -1543,8 +1368,8 @@ function recogerDestinos() {
     const sel    = tr.querySelector('.promo-destino');
     const codigo = tr.querySelector('.promo-codigo');
     const copiar = tr.querySelector('.promo-copiar').checked;
-    const item   = { grupo_origen_id: tr.dataset.origen, copiar_configuracion: copiar };
-    if (sel.value.startsWith('id:')) item.grupo_destino_id = sel.value.slice(3);
+    const item   = { grado_origen_id: tr.dataset.origen, copiar_configuracion: copiar };
+    if (sel.value.startsWith('id:')) item.grado_destino_id = sel.value.slice(3);
     else if (sel.value === 'otro') item.codigo_destino = codigo.value.trim();
     destinos.push(item);
   });
@@ -1555,7 +1380,7 @@ async function ejecutarPromocion() {
   const destinos = recogerDestinos();
   const vacioss = destinos.filter(d => d.codigo_destino !== undefined && d.codigo_destino === '');
   if (vacioss.length) {
-    alert('Completa el código del curso destino en la fila con "Otro curso" (ej. 601) o elige otra opción.');
+    alert('Completa el código del grado destino (Curso + Grado, por ejemplo 601) en la fila con «Otro grado», o elige otra opción.');
     return;
   }
   if (!confirm(`¿Confirmas el cierre de año ${anioVigenteActual()} → ${promoAnioDestino}?\n\nSe crearán las nuevas matrículas activas del ${promoAnioDestino} y las del año vigente pasarán a "promovido" (histórico).\nReintentar no duplica estudiantes.`)) return;

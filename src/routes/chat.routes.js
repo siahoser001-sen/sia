@@ -10,7 +10,7 @@ const path = require('path');
 const { randomUUID } = require('crypto');
 const router  = express.Router();
 const ctrl    = require('../controllers/chat.controller');
-const ctrlCurso = require('../controllers/chat-curso.controller');
+const ctrlGrado = require('../controllers/chat-grado.controller');
 const { authMiddleware } = require('../middleware/auth.middleware');
 
 const CARPETA_CHAT = path.resolve(__dirname, '../../storage_privado/chat');
@@ -75,10 +75,10 @@ router.get('/conversaciones',     ctrl.conversaciones);
 router.get('/buscar',             ctrl.buscar);
 router.post('/abrir',             ctrl.abrir);
 
-// ── Chat del curso (Ronda F, F5): un chat por grupo donde escriben
+// ── Chat del grado (Ronda F, F5): un chat por grado donde escriben
 //    los docentes y el sistema; estudiantes/acudientes solo leen. ──
-router.get('/curso/:grupoId',            ctrlCurso.abrir);
-router.post('/curso/:grupoId/mensajes',  ctrlCurso.enviar);
+router.get('/grado/:gradoId',            ctrlGrado.abrir);
+router.post('/grado/:gradoId/mensajes',  ctrlGrado.enviar);
 
 router.get('/:chatId/mensajes',   ctrl.mensajes);
 router.delete('/:chatId/mensajes/:mensajeId', ctrl.eliminarMensaje);

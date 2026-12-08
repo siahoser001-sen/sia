@@ -1,20 +1,20 @@
 // ============================================================
-//  sia-chat-curso.js — Chat del curso (ROADMAP Ronda F, F5).
-//  Un chat POR CURSO donde solo escriben los docentes (y el
+//  sia-chat-grado.js — Chat del grado (ROADMAP Ronda F, F5).
+//  Un chat POR GRADO donde solo escriben los docentes (y el
 //  sistema). Estudiantes y acudientes solo leen. El sistema avisa
 //  de actividades, notas, comunicados y videollamadas (con el
 //  código de sala y el enlace directo para entrar con un clic).
 //
-//  Uso:  SIAChatCurso.montar(grupoId)          → monta en un
+//  Uso:  SIAChatGrado.montar(gradoId)          → monta en un
 //         contenedor fijo bajo la página (o donde se le diga).
-//         SIAChatCurso.desmontar()             → lo quita.
+//         SIAChatGrado.desmontar()             → lo quita.
 //  Requiere sessionStorage.sia_token (login).
 // ============================================================
 (function () {
-  if (window.SIAChatCurso) return;
+  if (window.SIAChatGrado) return;
 
   var API = window.location.origin;
-  var grupoId = null;
+  var gradoId = null;
   var puedeEscribir = false;
   var socket = null;
   var contenedor = null;
@@ -108,18 +108,18 @@
     if (socket || typeof window.io !== 'function') return;
     try {
       socket = window.io(window.location.origin, { auth: { token: token() } });
-      socket.on('chat-curso:mensaje', function (data) {
-        if (data && String(data.grupo_id) === String(grupoId) && data.mensaje) pintar(data.mensaje);
+      socket.on('chat-grado:mensaje', function (data) {
+        if (data && String(data.grado_id) === String(gradoId) && data.mensaje) pintar(data.mensaje);
       });
     } catch (e) { /* sin tiempo real: igual funciona al recargar */ }
   }
 
   async function cargar() {
-    var res = await fetch(API + '/api/chat/curso/' + grupoId, { headers: cabeceras() });
+    var res = await fetch(API + '/api/chat/grado/' + gradoId, { headers: cabeceras() });
     var data = await res.json();
     if (!data.ok) {
       contenedor.querySelector('.cc-lista').innerHTML =
-        '<div class="cc-vacio">' + esc(data.mensaje || 'No se pudo abrir el chat del curso.') + '</div>';
+        '<div class="cc-vacio">' + esc(data.mensaje || 'No se pudo abrir el chat del grado.') + '</div>';
       return;
     }
     puedeEscribir = !!(data.chat && data.chat.puede_escribir);
@@ -144,7 +144,7 @@
     if (!texto) return;
     input.value = '';
     try {
-      var res = await fetch(API + '/api/chat/curso/' + grupoId + '/mensajes', {
+      var res = await fetch(API + '/api/chat/grado/' + gradoId + '/mensajes', {
         method: 'POST',
         headers: cabeceras({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ texto: texto }),
@@ -173,7 +173,7 @@
 
   function montar(gId, destino) {
     if (!gId) return null;
-    grupoId = gId;
+    gradoId = gId;
 
     if (!document.getElementById('ccEstilos')) {
       var st = document.createElement('style');
@@ -186,19 +186,19 @@
     var html = `
       <div class="cc-tarjeta" id="ccTarjeta">
         <div class="cc-cab">
-          <div class="cc-titulo">💬 Chat del curso</div>
+          <div class="cc-titulo">Chat del grado</div>
           <div class="cc-sub">Avisos del profesor y del sistema (actividades, notas y videollamadas). Los estudiantes y acudientes solo leen.</div>
         </div>
         <div class="cc-lista"></div>
         <div class="cc-error" style="display:none"></div>
         <div class="cc-escribir" style="display:none">
-          <input type="text" class="cc-texto" maxlength="2000" placeholder="Escribe un mensaje para el curso..." />
+          <input type="text" class="cc-texto" maxlength="2000" placeholder="Escribe un mensaje para el grado..." />
           <button type="button" class="cc-boton">Enviar</button>
         </div>
       </div>`;
 
-    var host = destino || document.getElementById('chatCursoContenedor') || document.querySelector('main') || document.body;
-    if (host.id === 'chatCursoContenedor' || !document.getElementById('chatCursoContenedor')) {
+    var host = destino || document.getElementById('chatGradoContenedor') || document.querySelector('main') || document.body;
+    if (host.id === 'chatGradoContenedor' || !document.getElementById('chatGradoContenedor')) {
       contenedor = document.createElement('div');
       contenedor.id = 'ccRaiz';
       contenedor.innerHTML = html;
@@ -225,5 +225,5 @@
     contenedor = null;
   }
 
-  window.SIAChatCurso = { montar: montar, desmontar: desmontar };
+  window.SIAChatGrado = { montar: montar, desmontar: desmontar };
 })();

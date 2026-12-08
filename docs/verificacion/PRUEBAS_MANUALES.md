@@ -36,7 +36,7 @@ Evaluaciones. Verifica el CRUD y la hoja de calificación.
    - recarga: la nota debe persistir.
 5. Edita y elimina un ítem (`PUT` / `DELETE /api/plan-evaluacion/:id`).
 6. Valida que el **promedio ponderado** y el **boletín** reflejen los pesos.
-7. Como **docente1** que dirige un curso: repite 3–6 sobre una materia que NO dicta
+7. Como **docente1** que dirige un grado: repite 3–6 sobre una materia que NO dicta
    (debe poder ver la hoja, pero guardar notas solo si es co-docente/admin — confirmar
    el comportamiento actual y anotarlo).
 
@@ -49,14 +49,14 @@ Evaluaciones. Verifica el CRUD y la hoja de calificación.
 
 1. Entra como **admin** → y ve una de estas pantallas: `calendario.html`, `dashboard.html`
    (menú "Calendario").
-2. Crea un evento general (sin curso) y uno de un curso (`POST /api/calendario/eventos`).
+2. Crea un evento general (sin grado) y uno de un grado (`POST /api/calendario/eventos`).
 3. Lista por rango de fechas (`GET /api/calendario/eventos`):
    - el evento general aparece siempre.
-   - el de curso aparece para el docente director y para el estudiante de ese curso.
+   - el de grado aparece para el docente director y para el estudiante de ese grado.
 4. Edita el evento (`PUT /api/calendario/eventos/:id`) y asígnale un cierre de periodo
    (`tipo='cierre_periodo'`).
 5. Elimínalo (`DELETE /api/calendario/eventos/:id`).
-6. Verifica permisos: un **docente que no dirige** el curso NO puede crear eventos de él;
+6. Verifica permisos: un **docente que no dirige** el grado NO puede crear eventos de él;
    un **acudiente** solo los ve.
 
 > ✅ Cuándo dar por cerrado: crear/listar/editar/eliminar funcionando, visibilidad por rol
@@ -93,11 +93,11 @@ Requiere **correo configurado** (SMTP en `.env` — Gmail u otro). Verifica el f
 Verifica que estos cambios nuevos no rompieron nada:
 
 1. **Horas semanales derivadas:** en la pestaña **Materias** de Gestión académica, al
-   seleccionar un curso, la columna **"Horas sem."** debe mostrar la suma de horas de las
-   franjas del horario (o "—" si el curso no tiene horario aún).
+   seleccionar un grado, la columna **"Horas sem."** debe mostrar la suma de horas de las
+   franjas del horario (o "—" si el grado no tiene horario aún).
 2. **Traslape de periodos:** intenta crear un periodo cuyas fechas se traslapen con otro
    existente → debe **rechazarse** (mensaje de error), y ya **no** crearse con solo un aviso.
-3. **Horario por curso:** sigue funcionando crear/editar/eliminar franjas (pestaña
+3. **Horario por grado:** sigue funcionando crear/editar/eliminar franjas (pestaña
    "Horario"). Al agregar/editar el horario de una materia, **"Horas sem."** debe
    actualizarse al recargar materias.
 
@@ -106,12 +106,12 @@ Verifica que estos cambios nuevos no rompieron nada:
 
 ---
 
-## E. Asistencia diaria por curso
+## E. Asistencia diaria por grado
 
 1. Revisa primero las migraciones pendientes y respalda la BD: `npm run migrate` aplica
    todas las migraciones no registradas, no solo la 35. Cuando sea seguro, ejecútalo y
    abre `mis-clases.html` como director o docente asignado. Entra al curso y selecciona
-   un mes. Confirma que aparecen los estudiantes activos y los días del mes; sábados y
+   un mes. Confirma que aparecen los estudiantes activos del grado y los días del mes; sábados y
    domingos deben verse grises y estar deshabilitados.
 2. En un día hábil registra cada estado. Cambia una celda varias veces y recarga el mes:
    debe persistir un único estado por estudiante/día. Para `justificada`, escribe un

@@ -140,14 +140,14 @@
 
 <div class="sia-fondo"></div>
 
-<!-- PASO 1: datos del acudiente + del hijo + código de clase -->
+<!-- PASO 1: datos del acudiente + del hijo + código de matrícula del grado -->
 <div class="form-contenedor" id="pantallaRegistro">
   <div class="logo-sigla">SIA</div>
   <h2 class="form-titulo">Registro de acudiente</h2>
-  <p class="form-subtitulo">Vincúlate a la cuenta de tu hijo con el código de clase que te entregó el director de curso.</p>
+  <p class="form-subtitulo">Vincúlate a la cuenta de tu hijo con el código de matrícula de su grado.</p>
 
   <div class="banner-info">
-    Tu hijo ya debe tener su cuenta creada e inscrito en su curso. El código solo sirve para validar que sí eres su acudiente; después entrarás con tu propia contraseña.
+    Tu hijo ya debe tener su cuenta creada e inscrito en su grado. El código solo sirve para validar que sí eres su acudiente; después entrarás con tu propia contraseña.
   </div>
 
   <div class="msg-error" id="msgErrorRegistro"></div>
@@ -231,7 +231,7 @@
     </div>
 
     <div class="campo">
-      <label>Código de clase del curso *</label>
+      <label>Código de matrícula del grado *</label>
       <input type="text" id="codigo" placeholder="Ej: A7K3M9PQ" maxlength="8"
              style="text-transform:uppercase;letter-spacing:0.15em;font-weight:700" required />
     </div>
@@ -273,7 +273,7 @@
   const pantallaRegistro = document.getElementById('pantallaRegistro');
   const pantallaPassword = document.getElementById('pantallaPassword');
 
-  // ── PASO 1: registrarse con el código del curso del hijo ────
+  // ── PASO 1: vincularse con el código de matrícula del grado del hijo ────
   document.getElementById('formRegistro').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msgError = document.getElementById('msgErrorRegistro');
@@ -306,7 +306,7 @@
       return;
     }
     if (!body.codigo) {
-      msgError.textContent = 'Ingresa el código de clase del curso de tu hijo.';
+      msgError.textContent = 'Ingresa el código de matrícula del grado de tu hijo.';
       msgError.classList.add('visible');
       return;
     }
@@ -405,7 +405,7 @@
         btn.textContent = 'Crear contraseña y entrar';
         return;
       }
-      msgOk.textContent = '✅ Todo listo. Entrando...';
+      msgOk.textContent = 'Todo listo. Entrando...';
       msgOk.classList.add('visible');
       setTimeout(() => { window.location.href = 'dashboard.html'; }, 1200);
     } catch {

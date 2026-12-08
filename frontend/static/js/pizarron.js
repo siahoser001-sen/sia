@@ -21,9 +21,9 @@ const boardStatus = document.getElementById("boardStatus");
 const API = window.location.origin;
 const token = sessionStorage.getItem("sia_token");
 const parametrosPagina = new URLSearchParams(window.location.search);
-const grupoId = parametrosPagina.get("grupo");
+const gradoId = parametrosPagina.get("grado");
 // Cada materia tiene su propio pizarrón. 0 identifica el pizarrón del
-// curso que dirige el docente y nunca se usa NULL/undefined.
+// grado que dirige el docente y nunca se usa NULL/undefined.
 const materiaId = parametrosPagina.get("materia") || "0";
 const soloLectura = parametrosPagina.get("modo") === "ver";
 
@@ -708,10 +708,10 @@ if (socket) {
     cargaRecibida = false;
     eventosPendientes = [];
     informar("Conectado; cargando el pizarrón…");
-    if (grupoId) {
-      socket.emit("unirse-pizarron", { grupo_id: grupoId, materia_id: materiaId });
+    if (gradoId) {
+      socket.emit("unirse-pizarron", { grado_id: gradoId, materia_id: materiaId });
     } else {
-      informar("Falta indicar el curso del pizarrón.");
+      informar("Falta indicar el grado del pizarrón.");
     }
   });
 

@@ -16,128 +16,117 @@ const TIPOS_ARCHIVO_ASISTENCIA = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ]);
 
-async function datosGrupo(grupoId) {
+async function datosGrado(gradoId) {
   const [rows] = await pool.query(
     `SELECT g.id, g.director_id, gr.institucion_id
-     FROM grupos g JOIN grados gr ON gr.id = g.grado_id
+     FROM grados g JOIN cursos gr ON gr.id = g.curso_id
      WHERE g.id = ?`,
-    [grupoId]
+    [gradoId]
   );
   return rows.length ? rows[0] : null;
 }
 
-async function docentePerteneceAlGrupo(usuario, grupo) {
+async function docentePerteneceAlGrado(usuario, grado) {
   const [asignaciones] = await pool.query(
     `SELECT 1
      FROM docentes_materias dm
      JOIN materias m ON m.id = dm.materia_id
+     JOIN materias_grado mg ON mg.materia_id = m.id AND mg.grado_id = dm.grado_id
      WHERE dm.docente_id = ?
-       AND (
-         dm.grupo_id = ?
-         OR (
-           dm.grupo_id IS NULL
-           AND (
-             m.grupo_id = ?
-             OR EXISTS (
-               SELECT 1 FROM materias_curso mc
-               WHERE mc.materia_id = dm.materia_id AND mc.grupo_id = ?
-             )
-           )
-         )
-       )
+       AND dm.grado_id = ?
      LIMIT 1`,
-    [usuario.id, grupo.id, grupo.id, grupo.id]
+    [usuario.id, grado.id]
   );
   return asignaciones.length > 0;
 }
 
-async function puedeVerGrupo(usuario, grupo) {
-  if (!grupo) return false;
+async function puedeVerGrado(usuario, grado) {
+  if (!grado) return false;
   if (usuario.rol === 'superadmin') return true;
   if (['admin', 'coordinador'].includes(usuario.rol)) {
-    return grupo.institucion_id === usuario.institucion_id;
+    return grado.institucion_id === usuario.institucion_id;
   }
   if (usuario.rol === 'docente') {
-    return grupo.director_id === usuario.id || docentePerteneceAlGrupo(usuario, grupo);
+    return grado.director_id === usuario.id || docentePerteneceAlGrado(usuario, grado);
   }
   return false;
 }
 
-async function estaVinculadoComoAcudiente(acudienteId, estudianteId, grupoId) {
+async function estaVinculadoComoAcudiente(acudienteId, estudianteId, gradoId) {
   const [rows] = await pool.query(
     `SELECT 1
      FROM acudientes_estudiantes ae
      JOIN matriculas mt ON mt.estudiante_id = ae.estudiante_id
-       AND mt.grupo_id = ? AND mt.estado = 'activa'
+       AND mt.grado_id = ? AND mt.estado = 'activa'
      WHERE ae.acudiente_id = ? AND ae.estudiante_id = ?
      LIMIT 1`,
-    [grupoId, acudienteId, estudianteId]
+    [gradoId, acudienteId, estudianteId]
   );
   return rows.length > 0;
 }
 
-async function estaMatriculado(estudianteId, grupoId) {
+async function estaMatriculado(estudianteId, gradoId) {
   const [rows] = await pool.query(
     `SELECT 1 FROM matriculas
-     WHERE estudiante_id = ? AND grupo_id = ? AND estado = 'activa'
+     WHERE estudiante_id = ? AND grado_id = ? AND estado = 'activa'
      LIMIT 1`,
-    [estudianteId, grupoId]
+    [estudianteId, gradoId]
   );
   return rows.length > 0;
 }
 
-async function puedeVerAsistencia(usuario, grupo, estudianteId = null) {
-  if (await puedeVerGrupo(usuario, grupo)) return true;
+async function puedeVerAsistencia(usuario, grado, estudianteId = null) {
+  if (await puedeVerGrado(usuario, grado)) return true;
   if (usuario.rol === 'estudiante') {
     return (!estudianteId || estudianteId === usuario.id)
-      && await estaMatriculado(usuario.id, grupo.id);
+      && await estaMatriculado(usuario.id, grado.id);
   }
   if (usuario.rol === 'acudiente') {
     if (estudianteId) {
-      return estaVinculadoComoAcudiente(usuario.id, estudianteId, grupo.id);
+      return estaVinculadoComoAcudiente(usuario.id, estudianteId, grado.id);
     }
     const [rows] = await pool.query(
       `SELECT 1
        FROM acudientes_estudiantes ae
        JOIN matriculas mt ON mt.estudiante_id = ae.estudiante_id
-         AND mt.grupo_id = ? AND mt.estado = 'activa'
+         AND mt.grado_id = ? AND mt.estado = 'activa'
        WHERE ae.acudiente_id = ?
        LIMIT 1`,
-      [grupo.id, usuario.id]
+      [grado.id, usuario.id]
     );
     return rows.length > 0;
   }
   return false;
 }
 
-async function idsEstudiantesVisibles(usuario, grupo) {
+async function idsEstudiantesVisibles(usuario, grado) {
   if (usuario.rol === 'estudiante') {
-    return await estaMatriculado(usuario.id, grupo.id) ? [usuario.id] : [];
+    return await estaMatriculado(usuario.id, grado.id) ? [usuario.id] : [];
   }
   if (usuario.rol === 'acudiente') {
     const [rows] = await pool.query(
       `SELECT DISTINCT mt.estudiante_id
        FROM acudientes_estudiantes ae
        JOIN matriculas mt ON mt.estudiante_id = ae.estudiante_id
-         AND mt.grupo_id = ? AND mt.estado = 'activa'
+         AND mt.grado_id = ? AND mt.estado = 'activa'
        WHERE ae.acudiente_id = ?`,
-      [grupo.id, usuario.id]
+      [grado.id, usuario.id]
     );
     return rows.map(row => row.estudiante_id);
   }
   return null;
 }
 
-async function obtenerClase(claseId, grupoId, fecha) {
+async function obtenerClase(claseId, gradoId, fecha) {
   const [rows] = await pool.query(
-    `SELECT h.id AS clase_id, h.grupo_id, h.materia_id, h.docente_id,
+    `SELECT h.id AS clase_id, h.grado_id, h.materia_id, h.docente_id,
             h.dia_semana, h.hora_inicio, h.hora_fin,
             m.nombre AS materia_nombre
      FROM horarios h
      JOIN materias m ON m.id = h.materia_id
-     WHERE h.id = ? AND h.grupo_id = ?
+     WHERE h.id = ? AND h.grado_id = ?
        AND h.dia_semana = WEEKDAY(?) + 1`,
-    [claseId, grupoId, fecha]
+    [claseId, gradoId, fecha]
   );
   return rows.length ? rows[0] : null;
 }
@@ -165,22 +154,22 @@ async function eliminarArchivoTemporal(file) {
 }
 
 exports.listarMes = async (req, res) => {
-  const { grupo_id: grupoId, mes } = req.query;
-  if (typeof grupoId !== 'string' || !grupoId
+  const { grado_id: gradoId, mes } = req.query;
+  if (typeof gradoId !== 'string' || !gradoId
     || typeof mes !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) {
-    return res.status(400).json({ ok: false, mensaje: 'grupo_id y mes=YYYY-MM son obligatorios.' });
+    return res.status(400).json({ ok: false, mensaje: 'grado_id y mes=YYYY-MM son obligatorios.' });
   }
 
   try {
-    const grupo = await datosGrupo(grupoId);
-    if (!grupo) return res.status(404).json({ ok: false, mensaje: 'Curso no encontrado.' });
+    const grado = await datosGrado(gradoId);
+    if (!grado) return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado.' });
 
-    if (!(await puedeVerAsistencia(req.usuario, grupo))) {
-      return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para consultar la asistencia de este curso.' });
+    if (!(await puedeVerAsistencia(req.usuario, grado))) {
+      return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para consultar la asistencia de este grado.' });
     }
-    const estudianteIds = await idsEstudiantesVisibles(req.usuario, grupo);
+    const estudianteIds = await idsEstudiantesVisibles(req.usuario, grado);
     if (estudianteIds && estudianteIds.length === 0) {
-      return res.status(403).json({ ok: false, mensaje: 'No tienes estudiantes activos en este curso.' });
+      return res.status(403).json({ ok: false, mensaje: 'No tienes estudiantes activos en este grado.' });
     }
 
     const [anio, mesNumero] = mes.split('-').map(Number);
@@ -195,9 +184,9 @@ exports.listarMes = async (req, res) => {
               m.nombre AS materia_nombre, h.docente_id
        FROM horarios h
        JOIN materias m ON m.id = h.materia_id
-       WHERE h.grupo_id = ?
+       WHERE h.grado_id = ?
        ORDER BY h.dia_semana, h.hora_inicio, m.nombre`,
-      [grupoId]
+      [gradoId]
     );
     const clasesPorDia = Object.fromEntries(dias.map(fecha => [fecha, []]));
     for (const fecha of dias) {
@@ -216,7 +205,7 @@ exports.listarMes = async (req, res) => {
     }
 
     let filtroEstudiantes = '';
-    const paramsEstudiantes = [grupoId];
+    const paramsEstudiantes = [gradoId];
     if (estudianteIds) {
       filtroEstudiantes = ` AND mt.estudiante_id IN (${estudianteIds.map(() => '?').join(',')})`;
       paramsEstudiantes.push(...estudianteIds);
@@ -225,22 +214,22 @@ exports.listarMes = async (req, res) => {
       `SELECT DISTINCT u.id, CONCAT_WS(' ', u.nombres, u.apellidos) AS nombre
        FROM matriculas mt
        JOIN usuarios u ON u.id = mt.estudiante_id
-       WHERE mt.grupo_id = ? AND mt.estado = 'activa'${filtroEstudiantes}
+       WHERE mt.grado_id = ? AND mt.estado = 'activa'${filtroEstudiantes}
        ORDER BY u.apellidos, u.nombres`,
       paramsEstudiantes
     );
-    const idsCurso = estudiantes.map(estudiante => estudiante.id);
-    const filasRegistros = idsCurso.length
+    const idsGrado = estudiantes.map(estudiante => estudiante.id);
+    const filasRegistros = idsGrado.length
       ? (await pool.query(
         `SELECT estudiante_id, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha,
                 clase_id AS bloque_id, estado, motivo AS justificacion_texto,
                 archivo_url AS justificacion_archivo
          FROM asistencia_dia
-         WHERE grupo_id = ?
+         WHERE grado_id = ?
            AND fecha >= ? AND fecha < DATE_ADD(?, INTERVAL 1 MONTH)
-           AND estudiante_id IN (${idsCurso.map(() => '?').join(',')})
+           AND estudiante_id IN (${idsGrado.map(() => '?').join(',')})
          ORDER BY fecha, estudiante_id, clase_id`,
-        [grupoId, dias[0], `${mes}-01`, ...idsCurso]
+        [gradoId, dias[0], `${mes}-01`, ...idsGrado]
       ))[0]
       : [];
     const registros = filasRegistros.map(registro => ({
@@ -260,23 +249,23 @@ exports.listarMes = async (req, res) => {
 };
 
 exports.listarTotales = async (req, res) => {
-  const { grupo_id: grupoId, mes, anio } = req.query;
+  const { grado_id: gradoId, mes, anio } = req.query;
   const mesValido = typeof mes === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(mes);
   const anioValido = typeof anio === 'string' && /^\d{4}$/.test(anio);
-  if (typeof grupoId !== 'string' || !grupoId || mesValido === anioValido) {
-    return res.status(400).json({ ok: false, mensaje: 'Indica grupo_id y solo mes=YYYY-MM o anio=YYYY.' });
+  if (typeof gradoId !== 'string' || !gradoId || mesValido === anioValido) {
+    return res.status(400).json({ ok: false, mensaje: 'Indica grado_id y solo mes=YYYY-MM o anio=YYYY.' });
   }
 
   try {
-    const grupo = await datosGrupo(grupoId);
-    if (!grupo) return res.status(404).json({ ok: false, mensaje: 'Curso no encontrado.' });
-    if (!(await puedeVerAsistencia(req.usuario, grupo))) {
-      return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para consultar la asistencia de este curso.' });
+    const grado = await datosGrado(gradoId);
+    if (!grado) return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado.' });
+    if (!(await puedeVerAsistencia(req.usuario, grado))) {
+      return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para consultar la asistencia de este grado.' });
     }
 
-    const estudianteIds = await idsEstudiantesVisibles(req.usuario, grupo);
+    const estudianteIds = await idsEstudiantesVisibles(req.usuario, grado);
     if (estudianteIds && estudianteIds.length === 0) {
-      return res.status(403).json({ ok: false, mensaje: 'No tienes estudiantes activos en este curso.' });
+      return res.status(403).json({ ok: false, mensaje: 'No tienes estudiantes activos en este grado.' });
     }
     let desde;
     let hasta;
@@ -292,16 +281,16 @@ exports.listarTotales = async (req, res) => {
     const filtroEstudiantes = estudianteIds
       ? ` AND mt.estudiante_id IN (${estudianteIds.map(() => '?').join(',')})`
       : '';
-    const parametrosEstudiantes = [grupoId, ...(estudianteIds || [])];
+    const parametrosEstudiantes = [gradoId, ...(estudianteIds || [])];
     const [estudiantes] = await pool.query(
       `SELECT DISTINCT u.id AS estudiante_id
        FROM matriculas mt
        JOIN usuarios u ON u.id = mt.estudiante_id
-       WHERE mt.grupo_id = ? AND mt.estado = 'activa'${filtroEstudiantes}`,
+       WHERE mt.grado_id = ? AND mt.estado = 'activa'${filtroEstudiantes}`,
       parametrosEstudiantes
     );
     const totales = await obtenerTotalesAsistenciaDia(
-      grupoId,
+      gradoId,
       desde,
       hasta,
       estudianteIds
@@ -322,18 +311,18 @@ exports.listarTotales = async (req, res) => {
 
 exports.guardarCelda = async (req, res) => {
   const {
-    grupo_id: grupoId,
+    grado_id: gradoId,
     bloque_id: bloqueId,
     estudiante_id: estudianteId,
     fecha,
     estado,
     justificacion,
   } = req.body;
-  if (typeof grupoId !== 'string' || !grupoId
+  if (typeof gradoId !== 'string' || !gradoId
     || typeof bloqueId !== 'string' || !bloqueId
     || typeof estudianteId !== 'string' || !estudianteId
     || !fechaValida(fecha) || !ESTADOS_VALIDOS.includes(estado)) {
-    return res.status(400).json({ ok: false, mensaje: 'grupo_id, fecha, bloque_id, estudiante_id y estado válido son obligatorios.' });
+    return res.status(400).json({ ok: false, mensaje: 'grado_id, fecha, bloque_id, estudiante_id y estado válido son obligatorios.' });
   }
   if (justificacion !== undefined && justificacion !== null
     && typeof justificacion !== 'string'
@@ -342,17 +331,17 @@ exports.guardarCelda = async (req, res) => {
   }
 
   try {
-    const grupo = await datosGrupo(grupoId);
-    if (!grupo) return res.status(404).json({ ok: false, mensaje: 'Curso no encontrado.' });
-    const clase = await obtenerClase(bloqueId, grupoId, fecha);
+    const grado = await datosGrado(gradoId);
+    if (!grado) return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado.' });
+    const clase = await obtenerClase(bloqueId, gradoId, fecha);
     if (!clase) {
       return res.status(403).json({ ok: false, mensaje: 'El bloque no pertenece a una materia asignada al docente logueado.' });
     }
     if (!(await puedeEditarClase(req.usuario, clase))) {
       return res.status(403).json({ ok: false, mensaje: 'El bloque no pertenece a una materia asignada al docente logueado.' });
     }
-    if (!(await estaMatriculado(estudianteId, grupoId))) {
-      return res.status(404).json({ ok: false, mensaje: 'El estudiante no está matriculado activo en este curso.' });
+    if (!(await estaMatriculado(estudianteId, gradoId))) {
+      return res.status(404).json({ ok: false, mensaje: 'El estudiante no está matriculado activo en este grado.' });
     }
 
     const textoJustificacion = typeof justificacion === 'string'
@@ -363,7 +352,7 @@ exports.guardarCelda = async (req, res) => {
       : null;
     await pool.query(
       `INSERT INTO asistencia_dia
-         (id, institucion_id, grupo_id, estudiante_id, fecha, clase_id, estado, motivo, registrado_por)
+         (id, institucion_id, grado_id, estudiante_id, fecha, clase_id, estado, motivo, registrado_por)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          estado = VALUES(estado),
@@ -372,16 +361,16 @@ exports.guardarCelda = async (req, res) => {
          archivo_nombre = CASE WHEN VALUES(estado) = 'justificada' THEN archivo_nombre ELSE NULL END,
          registrado_por = VALUES(registrado_por),
          updated_at = CURRENT_TIMESTAMP`,
-      [randomUUID(), grupo.institucion_id, grupoId, estudianteId, fecha, bloqueId, estado, motivoFinal, req.usuario.id]
+      [randomUUID(), grado.institucion_id, gradoId, estudianteId, fecha, bloqueId, estado, motivoFinal, req.usuario.id]
     );
 
-    await notificarReporte(req.app.get('io'), estudianteId, { motivo: 'asistencia', grupo_id: grupoId, fecha });
+    await notificarReporte(req.app.get('io'), estudianteId, { motivo: 'asistencia', grado_id: gradoId, fecha });
 
     return res.json({
       ok: true,
       mensaje: 'Asistencia guardada.',
       registro: {
-        grupo_id: grupoId,
+        grado_id: gradoId,
         bloque_id: bloqueId,
         estudiante_id: estudianteId,
         fecha,
@@ -397,7 +386,7 @@ exports.guardarCelda = async (req, res) => {
 
 exports.subirArchivo = async (req, res) => {
   const {
-    grupo_id: grupoId,
+    grado_id: gradoId,
     bloque_id: bloqueIdBody,
     clase_id: claseIdLegacy,
     estudiante_id: estudianteId,
@@ -411,7 +400,7 @@ exports.subirArchivo = async (req, res) => {
     await eliminarArchivoTemporal(req.file);
     return res.status(400).json({ ok: false, mensaje: 'El soporte debe ser PDF, JPG, PNG, WebP, DOC o DOCX y no superar 5 MB.' });
   }
-  if (typeof grupoId !== 'string' || !grupoId
+  if (typeof gradoId !== 'string' || !gradoId
     || typeof bloqueId !== 'string' || !bloqueId
     || typeof estudianteId !== 'string' || !estudianteId
     || !fechaValida(fecha)) {
@@ -421,15 +410,15 @@ exports.subirArchivo = async (req, res) => {
 
   let conn;
   try {
-    const grupo = await datosGrupo(grupoId);
-    if (!grupo) {
+    const grado = await datosGrado(gradoId);
+    if (!grado) {
       await eliminarArchivoTemporal(req.file);
-      return res.status(404).json({ ok: false, mensaje: 'Curso no encontrado.' });
+      return res.status(404).json({ ok: false, mensaje: 'Grado no encontrado.' });
     }
-    const clase = await obtenerClase(bloqueId, grupoId, fecha);
+    const clase = await obtenerClase(bloqueId, gradoId, fecha);
     if (!clase) {
       await eliminarArchivoTemporal(req.file);
-      return res.status(404).json({ ok: false, mensaje: 'La clase no pertenece a ese curso o no corresponde a la fecha.' });
+      return res.status(404).json({ ok: false, mensaje: 'La clase no pertenece a ese grado o no corresponde a la fecha.' });
     }
     if (!(await puedeEditarClase(req.usuario, clase))) {
       await eliminarArchivoTemporal(req.file);
@@ -440,19 +429,19 @@ exports.subirArchivo = async (req, res) => {
     await conn.beginTransaction();
     const [celdas] = await conn.query(
       `SELECT id, estado FROM asistencia_dia
-       WHERE grupo_id = ? AND estudiante_id = ? AND fecha = ? AND clase_id = ?
+       WHERE grado_id = ? AND estudiante_id = ? AND fecha = ? AND clase_id = ?
        FOR UPDATE`,
-      [grupoId, estudianteId, fecha, bloqueId]
+      [gradoId, estudianteId, fecha, bloqueId]
     );
     if (!celdas.length || celdas[0].estado !== 'justificada') {
       await conn.rollback();
       await eliminarArchivoTemporal(req.file);
       return res.status(409).json({ ok: false, mensaje: 'Primero marca la celda como justificada.' });
     }
-    if (!(await estaMatriculado(estudianteId, grupoId))) {
+    if (!(await estaMatriculado(estudianteId, gradoId))) {
       await conn.rollback();
       await eliminarArchivoTemporal(req.file);
-      return res.status(404).json({ ok: false, mensaje: 'El estudiante no está matriculado activo en este curso.' });
+      return res.status(404).json({ ok: false, mensaje: 'El estudiante no está matriculado activo en este grado.' });
     }
 
     const archivoId = randomUUID();
@@ -464,7 +453,7 @@ exports.subirArchivo = async (req, res) => {
     await conn.query(
       `INSERT INTO archivos
          (id, subido_por, tipo, nombre_original, nombre_storage, ruta_storage,
-          mime_type, tamanio_bytes, es_publico, ref_grupo_id, descripcion)
+          mime_type, tamanio_bytes, es_publico, ref_grado_id, descripcion)
        VALUES (?, ?, 'otro', ?, ?, ?, ?, ?, FALSE, ?, ?)`,
       [
         archivoId,
@@ -474,7 +463,7 @@ exports.subirArchivo = async (req, res) => {
         rutaStorage,
         req.file.mimetype,
         req.file.size,
-        grupoId,
+        gradoId,
         `Soporte de asistencia justificada (${fecha})`,
       ]
     );
@@ -486,7 +475,7 @@ exports.subirArchivo = async (req, res) => {
     );
     await conn.commit();
 
-    await notificarReporte(req.app.get('io'), estudianteId, { motivo: 'asistencia', grupo_id: grupoId, fecha });
+    await notificarReporte(req.app.get('io'), estudianteId, { motivo: 'asistencia', grado_id: gradoId, fecha });
 
     return res.status(201).json({
       ok: true,
@@ -509,7 +498,7 @@ exports.abrirArchivo = async (req, res) => {
     const archivoUrl = `/api/asistencia-dia/archivo/${req.params.archivoId}`;
     const [archivos] = await pool.query(
       `SELECT ar.id, ar.nombre_original, ar.ruta_storage,
-              ad.grupo_id, ad.estudiante_id, ad.clase_id
+              ad.grado_id, ad.estudiante_id, ad.clase_id
        FROM archivos ar
        JOIN asistencia_dia ad ON ad.archivo_url = ? AND ad.estado = 'justificada'
        WHERE ar.id = ?`,
@@ -520,10 +509,10 @@ exports.abrirArchivo = async (req, res) => {
     }
 
     const archivo = archivos[0];
-    const grupo = await datosGrupo(archivo.grupo_id);
+    const grado = await datosGrado(archivo.grado_id);
     const autorizado = await puedeVerAsistencia(
       req.usuario,
-      grupo,
+      grado,
       archivo.estudiante_id
     );
     if (!autorizado) {

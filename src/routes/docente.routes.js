@@ -3,7 +3,7 @@ const router   = express.Router();
 const ctrl     = require('../controllers/docente.controller');
 const { authMiddleware, soloRoles } = require('../middleware/auth.middleware');
 
-// Listado de docentes de la institución (ej. selector de director de curso)
+// Listado de docentes de la institución (ej. selector de director de grado)
 router.get('/', authMiddleware, soloRoles('admin', 'superadmin'), ctrl.listarDocentes);
 
 // Alta directa: el admin llena los datos y el sistema genera la

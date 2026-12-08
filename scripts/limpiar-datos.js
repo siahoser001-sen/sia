@@ -87,7 +87,7 @@ async function main() {
       }
     }
 
-    const PRESERVE_DATA = new Set(['areas','instituciones','configuracion','grados','grupos','materias','periodos_academicos','schema_migrations','roles'].filter(t => tables.includes(t)));
+    const PRESERVE_DATA = new Set(['areas','instituciones','configuracion','cursos','grados','materias','periodos_academicos','schema_migrations','roles'].filter(t => tables.includes(t)));
     const NEVER_TOUCH = new Set(['schema_migrations'].filter(t => tables.includes(t)));
 
     const before = {};
@@ -137,7 +137,7 @@ async function main() {
     await conn.beginTransaction(); inTx = true;
     await conn.query('SET FOREIGN_KEY_CHECKS=0');
 
-    // 1) Nullificar referencias a usuarios no-superadmin en tablas preservadas y grupos.director_id
+    // 1) Nullificar referencias a usuarios no-superadmin en tablas preservadas y grados.director_id
     for (const t of tables) {
       if (NEVER_TOUCH.has(t) || t === 'usuarios') continue;
       const refs = userRefCols.get(t);

@@ -11,19 +11,19 @@ const { randomUUID } = require('crypto');
 const pool = require('../config/db');
 const { estaRevocado } = require('../utils/revocacion');
 const {
-  condicionMateriaEnGrupo,
-  condicionDocenteEnGrupo,
-  parametrosMateriaEnGrupo,
-  parametrosDocenteEnGrupo,
-} = require('../utils/materias-curso.util');
+  condicionMateriaEnGrado,
+  condicionDocenteEnGrado,
+  parametrosMateriaEnGrado,
+  parametrosDocenteEnGrado,
+} = require('../utils/materias-grado.util');
 const { setSocketIO } = require('../services/notificacion.service');
-const { setIO: setIOChatCurso } = require('../services/chat-curso.service');
+const { setIO: setIOChatGrado } = require('../services/chat-grado.service');
 
 const colasPizarron = new Map();
-// El pizarrón del curso que dirige el docente se maneja como una
-// "materia" más dentro de la misma pareja (grupo, materia). El curso
+// El pizarrón del grado que dirige el docente se maneja como una
+// "materia" más dentro de la misma pareja (grado, materia). El grado
 // usa siempre el id 0 (nunca NULL) para no chocar con una materia real.
-const MATERIA_CURSO = '0';
+const MATERIA_GRADO = '0';
 // Fuentes permitidas para las cajas de texto del pizarrón.
 const FUENTES_CAJA = new Set([
   'Arial',
@@ -38,9 +38,9 @@ function initSockets(io) {
   // Da acceso al io al servicio de notificaciones para avisar a cada
   // usuario en vivo cuando le llega una notificación (punto 4).
   setSocketIO(io);
-  // Igual para el chat del curso (Ronda F, F5): el sistema publica ahí
+  // Igual para el chat del grado (Ronda F, F5): el sistema publica ahí
   // creación/cierre de actividades, notas y videollamadas.
-  setIOChatCurso(io);
+  setIOChatGrado(io);
   // Autenticación en el handshake: el cliente debe mandar el JWT
   // en socket.handshake.auth.token (mismo token del login). Además
   // del verify, se rechaza si la sesión fue revocada (logout o
@@ -81,13 +81,13 @@ function initSockets(io) {
     // notificarle en vivo (ej. "notificaciones:update") sin recargar.
     socket.join(`usuario:${usuarioId}`);
 
-    // ── Chat del curso (Ronda F, F5): unión automática a la sala
-    //    `curso:{grupoId}` de cada curso al que el usuario pertenece
+    // ── Chat del grado (Ronda F, F5): unión automática a la sala
+    //    `grado:{gradoId}` de cada grado al que el usuario pertenece
     //    (docentes y directores, estudiantes matriculados, acudientes
     //    y admin de la institución). La autorización fina para ENVIAR
     //    se revalida en el endpoint (nunca se confía en el socket).
-    unirseAChatsDeCurso(socket, usuarioId, rol).catch(err =>
-      console.error('unirseAChatsDeCurso:', err.message)
+    unirseAChatsDeGrado(socket, usuarioId, rol).catch(err =>
+      console.error('unirseAChatsDeGrado:', err.message)
     );
 
     // ── Unirse a la sala de una materia (avisos de llamada) ────
@@ -106,20 +106,20 @@ function initSockets(io) {
       socket.join(`materia:${materiaId}`);
     });
 
-    // ── Unirse al pizarrón de una pareja (grupo, materia) ──────
+    // ── Unirse al pizarrón de una pareja (grado, materia) ──────
     //  `materia_id` es el docente_materia_id de la materia o la palabra
-    //  "curso" para el pizarrón del curso que dirige el docente. Cada
+    //  "grado" para el pizarrón del grado que dirige el docente. Cada
     //  pareja tiene su propia sala y su propio contenido guardado.
-    socket.on('unirse-pizarron', async ({ grupo_id, materia_id } = {}) => {
-      const grupoId = normalizarId(grupo_id);
+    socket.on('unirse-pizarron', async ({ grado_id, materia_id } = {}) => {
+      const gradoId = normalizarId(grado_id);
       const materia = parsearMateria(materia_id);
-      if (!grupoId || !materia) {
+      if (!gradoId || !materia) {
         socket.emit('error-autorizacion', { mensaje: 'El pizarrón solicitado no es válido.' });
         return;
       }
 
       const acceso = await verificarAccesoPizarron(
-        grupoId,
+        gradoId,
         materia.docenteMateriaId,
         usuarioId,
         rol
@@ -132,7 +132,7 @@ function initSockets(io) {
       socket.data.rol = rol;
       socket.data.puedeDibujar = acceso.puedeDibujar;
       await unirseAlPizarron(socket, {
-        grupo_id: grupoId,
+        grado_id: gradoId,
         materia_id: materia.materiaId,
         docente_materia_id: materia.docenteMateriaId,
       });
@@ -155,12 +155,12 @@ function initSockets(io) {
           const id = randomUUID();
           await pool.query(
             `INSERT INTO pizarron_trazos
-              (id, sesion_clase_id, docente_materia_id, grupo_id, docente_id, datos_trazo)
+              (id, sesion_clase_id, docente_materia_id, grado_id, docente_id, datos_trazo)
              VALUES (?, NULL, ?, ?, ?, ?)`,
             [
               id,
               contexto.docente_materia_id,
-              contexto.grupo_id,
+              contexto.grado_id,
               usuarioId,
               JSON.stringify(trazo),
             ]
@@ -216,12 +216,12 @@ function initSockets(io) {
             }
             await pool.query(
               `INSERT INTO pizarron_trazos
-                (id, sesion_clase_id, docente_materia_id, grupo_id, docente_id, datos_trazo)
+                (id, sesion_clase_id, docente_materia_id, grado_id, docente_id, datos_trazo)
                VALUES (?, NULL, ?, ?, ?, ?)`,
               [
                 caja.id,
                 contexto.docente_materia_id,
-                contexto.grupo_id,
+                contexto.grado_id,
                 usuarioId,
                 JSON.stringify(caja.datos),
               ]
@@ -297,42 +297,42 @@ function initSockets(io) {
   });
 }
 
-// Une el socket a las salas `curso:{grupoId}` que le corresponden según
+// Une el socket a las salas `grado:{gradoId}` que le corresponden según
 // su rol (Ronda F, F5). Solo define QUÉ salas escucha; la autorización
 // para enviar se valida siempre en el endpoint HTTP.
-async function unirseAChatsDeCurso(socket, usuarioId, rol) {
+async function unirseAChatsDeGrado(socket, usuarioId, rol) {
   let rows = [];
   if (rol === 'admin' || rol === 'superadmin') {
     [rows] = await pool.query(
-      `SELECT g.id FROM grupos g
-        JOIN grados gr ON gr.id = g.grado_id
+      `SELECT g.id FROM grados g
+        JOIN cursos gr ON gr.id = g.curso_id
        WHERE gr.institucion_id = ? AND g.activo = TRUE`,
       [socket.usuario.institucion_id]
     );
   } else if (rol === 'docente') {
     [rows] = await pool.query(
-      `SELECT DISTINCT g.id FROM grupos g
-        LEFT JOIN docentes_materias dm ON dm.grupo_id = g.id
+      `SELECT DISTINCT g.id FROM grados g
+        LEFT JOIN docentes_materias dm ON dm.grado_id = g.id
        WHERE g.activo = TRUE
          AND (g.director_id = ? OR dm.docente_id = ?)`,
       [usuarioId, usuarioId]
     );
   } else if (rol === 'estudiante') {
     [rows] = await pool.query(
-      `SELECT grupo_id AS id FROM matriculas
+      `SELECT grado_id AS id FROM matriculas
         WHERE estudiante_id = ? AND estado = 'activa'`,
       [usuarioId]
     );
   } else if (rol === 'acudiente') {
     [rows] = await pool.query(
-      `SELECT DISTINCT mt.grupo_id AS id
+      `SELECT DISTINCT mt.grado_id AS id
          FROM acudientes_estudiantes ae
          JOIN matriculas mt ON mt.estudiante_id = ae.estudiante_id
         WHERE ae.acudiente_id = ? AND mt.estado = 'activa'`,
       [usuarioId]
     );
   }
-  for (const r of rows) socket.join(`curso:${r.id}`);
+  for (const r of rows) socket.join(`grado:${r.id}`);
 }
 
 function normalizarId(valor) {
@@ -348,9 +348,9 @@ function normalizarId(valor) {
   return Number.isInteger(numero) && numero > 0 ? numero : null;
 }
 
-// `materia_id` identifica la materia dentro del grupo: 0 es el pizarrón
-// del curso que dirige el docente y un UUID es una materia concreta.
-// "curso" se acepta solo como valor antiguo y se normaliza a 0.
+// `materia_id` identifica la materia dentro del grado: 0 es el pizarrón
+// del grado que dirige el docente y un UUID es una materia concreta.
+// "grado" se acepta solo como valor antiguo y se normaliza a 0.
 // Devuelve null si el valor no es válido.
 function parsearMateria(valor) {
   if (
@@ -358,10 +358,10 @@ function parsearMateria(valor) {
     valor === null ||
     valor === '' ||
     valor === 0 ||
-    valor === MATERIA_CURSO ||
-    valor === 'curso'
+    valor === MATERIA_GRADO ||
+    valor === 'grado'
   ) {
-    return { materiaId: MATERIA_CURSO, docenteMateriaId: null };
+    return { materiaId: MATERIA_GRADO, docenteMateriaId: null };
   }
   const docenteMateriaId = normalizarId(valor);
   return docenteMateriaId
@@ -369,24 +369,24 @@ function parsearMateria(valor) {
     : null;
 }
 
-// Cada pizarrón es una pareja (materia, curso), con ids en ese orden.
+// Cada pizarrón es una pareja (materia, grado), con ids en ese orden.
 function salaPizarron(data) {
-  if (!data.grupo_id) return null;
-  const materia = String(data.materia_id ?? data.docente_materia_id ?? MATERIA_CURSO);
-  return `pizarron:${materia}:${data.grupo_id}`;
+  if (!data.grado_id) return null;
+  const materia = String(data.materia_id ?? data.docente_materia_id ?? MATERIA_GRADO);
+  return `pizarron:${materia}:${data.grado_id}`;
 }
 
 function contextoPizarron(data) {
-  if (!data.grupo_id) return null;
-  const materiaId = String(data.materia_id ?? data.docente_materia_id ?? MATERIA_CURSO);
+  if (!data.grado_id) return null;
+  const materiaId = String(data.materia_id ?? data.docente_materia_id ?? MATERIA_GRADO);
   return {
-    grupo_id: data.grupo_id,
+    grado_id: data.grado_id,
     materia_id: materiaId,
-    docente_materia_id: materiaId === MATERIA_CURSO ? null : materiaId,
-    // Se usa la pareja completa (grupo_id, materia_id); el curso se
-    // guarda como 0 aunque la columna heredada use NULL para el curso.
-    filtro: "grupo_id = ? AND COALESCE(docente_materia_id, '0') = ?",
-    parametros: [data.grupo_id, materiaId],
+    docente_materia_id: materiaId === MATERIA_GRADO ? null : materiaId,
+    // Se usa la pareja completa (grado_id, materia_id); el grado se
+    // guarda como 0 aunque la columna heredada use NULL para el grado.
+    filtro: "grado_id = ? AND COALESCE(docente_materia_id, '0') = ?",
+    parametros: [data.grado_id, materiaId],
   };
 }
 
@@ -397,8 +397,8 @@ async function unirseAlPizarron(socket, contexto) {
 
   const salaAnterior = salaPizarron(socket.data);
   if (salaAnterior && salaAnterior !== sala) socket.leave(salaAnterior);
-  socket.data.grupo_id = contexto.grupo_id;
-  socket.data.materia_id = String(contexto.materia_id ?? MATERIA_CURSO);
+  socket.data.grado_id = contexto.grado_id;
+  socket.data.materia_id = String(contexto.materia_id ?? MATERIA_GRADO);
   socket.data.docente_materia_id = contexto.docente_materia_id ?? null;
   socket.join(sala);
 
@@ -416,8 +416,8 @@ async function unirseAlPizarron(socket, contexto) {
     socket.emit('pizarron:carga', {
       trazos,
       puede_dibujar: Boolean(socket.data.puedeDibujar),
-      grupo_id: contexto.grupo_id,
-      materia_id: contexto.materia_id ?? MATERIA_CURSO,
+      grado_id: contexto.grado_id,
+      materia_id: contexto.materia_id ?? MATERIA_GRADO,
       docente_materia_id: contexto.docente_materia_id ?? null,
     });
   } catch (err) {
@@ -527,7 +527,7 @@ function normalizarTrazo(trazo) {
 
 // Autoriza la sala de avisos de una materia (llamadas). Mantiene la
 // misma regla de negocio que el middleware HTTP: docente dueño de la
-// materia o estudiante matriculado en su curso.
+// materia o estudiante matriculado en su grado.
 async function verificarAccesoMateria(docenteMateriaId, usuarioId, rol) {
   try {
     if (rol === 'docente') {
@@ -544,8 +544,8 @@ async function verificarAccesoMateria(docenteMateriaId, usuarioId, rol) {
          JOIN materias m ON m.id = dm.materia_id
          JOIN matriculas mt ON mt.estudiante_id = ? AND mt.estado = 'activa'
          WHERE dm.id = ? AND m.activa = TRUE
-           AND ${condicionDocenteEnGrupo('dm', 'm', 'mt.grupo_id')}
-           AND ${condicionMateriaEnGrupo('m', 'mt.grupo_id')}`,
+           AND ${condicionDocenteEnGrado('dm', 'm', 'mt.grado_id')}
+           AND ${condicionMateriaEnGrado('m', 'mt.grado_id')}`,
         [usuarioId, docenteMateriaId]
       );
       return rows.length > 0;
@@ -557,28 +557,28 @@ async function verificarAccesoMateria(docenteMateriaId, usuarioId, rol) {
   }
 }
 
-// Autoriza el acceso a la pareja (grupo, materia) y decide quién dibuja.
+// Autoriza el acceso a la pareja (grado, materia) y decide quién dibuja.
 //  - admin/superadmin: espectadores.
-//  - docente: dibuja si dirige el grupo (cualquier materia del curso y el
-//    pizarrón "curso") o si la materia está asignada a él en ese grupo.
-//  - estudiante/acudiente del grupo: espectadores; si se pide una materia,
-//    esta debe pertenecer al curso.
+//  - docente: dibuja si dirige el grado (cualquier materia del grado y el
+//    pizarrón "grado") o si la materia está asignada a él en ese grado.
+//  - estudiante/acudiente del grado: espectadores; si se pide una materia,
+//    esta debe pertenecer al grado.
 // Devuelve null si no tiene acceso.
-async function verificarAccesoPizarron(grupoId, docenteMateriaId, usuarioId, rol) {
+async function verificarAccesoPizarron(gradoId, docenteMateriaId, usuarioId, rol) {
   try {
     if (rol === 'admin' || rol === 'superadmin') {
       return { puedeVer: true, puedeDibujar: false };
     }
 
     if (rol === 'docente') {
-      const [grupos] = await pool.query(
+      const [grados] = await pool.query(
         `SELECT (g.director_id = ?) AS es_director
-           FROM grupos g
+           FROM grados g
           WHERE g.id = ? AND g.activo = TRUE
           LIMIT 1`,
-        [usuarioId, grupoId]
+        [usuarioId, gradoId]
       );
-      if (!grupos.length) return null;
+      if (!grados.length) return null;
 
       if (docenteMateriaId) {
         const [materias] = await pool.query(
@@ -586,14 +586,14 @@ async function verificarAccesoPizarron(grupoId, docenteMateriaId, usuarioId, rol
              FROM docentes_materias dm
              JOIN materias m ON m.id = dm.materia_id
             WHERE dm.id = ? AND m.activa = TRUE
-              AND ${condicionDocenteEnGrupo('dm', 'm', '?')}`,
-          [docenteMateriaId, ...parametrosDocenteEnGrupo(grupoId)]
+              AND ${condicionDocenteEnGrado('dm', 'm', '?')}`,
+          [docenteMateriaId, ...parametrosDocenteEnGrado(gradoId)]
         );
         if (!materias.length) return null;
       }
 
       // es_director puede venir como 1/0 o true/false según el driver.
-      if (grupos[0].es_director) {
+      if (grados[0].es_director) {
         return { puedeVer: true, puedeDibujar: true };
       }
       if (!docenteMateriaId) return null;
@@ -603,8 +603,8 @@ async function verificarAccesoPizarron(grupoId, docenteMateriaId, usuarioId, rol
            FROM docentes_materias dm
            JOIN materias m ON m.id = dm.materia_id
           WHERE dm.id = ? AND dm.docente_id = ? AND m.activa = TRUE
-            AND ${condicionDocenteEnGrupo('dm', 'm', '?')}`,
-        [docenteMateriaId, usuarioId, ...parametrosDocenteEnGrupo(grupoId)]
+            AND ${condicionDocenteEnGrado('dm', 'm', '?')}`,
+        [docenteMateriaId, usuarioId, ...parametrosDocenteEnGrado(gradoId)]
       );
       return asignadas.length ? { puedeVer: true, puedeDibujar: true } : null;
     }
@@ -612,12 +612,12 @@ async function verificarAccesoPizarron(grupoId, docenteMateriaId, usuarioId, rol
     if (rol === 'estudiante') {
       const [matriculas] = await pool.query(
         `SELECT id FROM matriculas
-          WHERE grupo_id = ? AND estudiante_id = ? AND estado = 'activa'
+          WHERE grado_id = ? AND estudiante_id = ? AND estado = 'activa'
           LIMIT 1`,
-        [grupoId, usuarioId]
+        [gradoId, usuarioId]
       );
       if (!matriculas.length) return null;
-      if (docenteMateriaId && !(await materiaDelCurso(docenteMateriaId, grupoId))) return null;
+      if (docenteMateriaId && !(await materiaDelGrado(docenteMateriaId, gradoId))) return null;
       return { puedeVer: true, puedeDibujar: false };
     }
 
@@ -626,12 +626,12 @@ async function verificarAccesoPizarron(grupoId, docenteMateriaId, usuarioId, rol
         `SELECT mt.id
            FROM acudientes_estudiantes ae
            JOIN matriculas mt ON mt.estudiante_id = ae.estudiante_id
-          WHERE mt.grupo_id = ? AND ae.acudiente_id = ? AND mt.estado = 'activa'
+          WHERE mt.grado_id = ? AND ae.acudiente_id = ? AND mt.estado = 'activa'
           LIMIT 1`,
-        [grupoId, usuarioId]
+        [gradoId, usuarioId]
       );
       if (!matriculas.length) return null;
-      if (docenteMateriaId && !(await materiaDelCurso(docenteMateriaId, grupoId))) return null;
+      if (docenteMateriaId && !(await materiaDelGrado(docenteMateriaId, gradoId))) return null;
       return { puedeVer: true, puedeDibujar: false };
     }
 
@@ -642,19 +642,19 @@ async function verificarAccesoPizarron(grupoId, docenteMateriaId, usuarioId, rol
   }
 }
 
-// Verifica que una asignación (docente_materias) pertenezca al curso.
-async function materiaDelCurso(docenteMateriaId, grupoId) {
+// Verifica que una asignación (docente_materias) pertenezca al grado.
+async function materiaDelGrado(docenteMateriaId, gradoId) {
   const [rows] = await pool.query(
     `SELECT dm.id
        FROM docentes_materias dm
        JOIN materias m ON m.id = dm.materia_id
       WHERE dm.id = ? AND m.activa = TRUE
-        AND ${condicionDocenteEnGrupo('dm', 'm', '?')}
-        AND ${condicionMateriaEnGrupo('m', '?')}`,
+        AND ${condicionDocenteEnGrado('dm', 'm', '?')}
+        AND ${condicionMateriaEnGrado('m', '?')}`,
     [
       docenteMateriaId,
-      ...parametrosDocenteEnGrupo(grupoId),
-      ...parametrosMateriaEnGrupo(grupoId),
+      ...parametrosDocenteEnGrado(gradoId),
+      ...parametrosMateriaEnGrado(gradoId),
     ]
   );
   return rows.length > 0;

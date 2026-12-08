@@ -1,151 +1,151 @@
 // ============================================================
 //  calendario.controller.js — MySQL
 //  Eventos de calendario (sección 7 del ROADMAP): un evento
-//  puede ser de todo el colegio (grupo_id NULL) o de un curso
-//  puntual (grupo_id). El cierre de periodo es un evento manual
+//  puede ser de todo el colegio (grado_id NULL) o de un grado
+//  puntual (grado_id). El cierre de periodo es un evento manual
 //  más (tipo='cierre_periodo'), el admin lo crea aparte — no se
 //  deriva automáticamente de periodos_academicos.fecha_fin.
 //
 //  Permisos (confirmados por el usuario 2026-08-19):
 //    - Crear/editar/eliminar: admin/superadmin (cualquier evento
-//      de su institución, general o de cualquier curso) o el
-//      docente director del curso puntual (solo eventos con
-//      grupo_id = el grupo que dirige — mismo patrón de
-//      "director de curso" que resumen.controller.js, verificado
-//      contra grupos.director_id).
+//      de su institución, general o de cualquier grado) o el
+//      docente director del grado puntual (solo eventos con
+//      grado_id = el grado que dirige — mismo patrón de
+//      "director de grado" que resumen.controller.js, verificado
+//      contra grados.director_id).
 //    - Ver: cualquier usuario autenticado ve los eventos generales
-//      de su institución + los de su(s) propio(s) curso(s):
-//      docente → cursos donde dirige o dicta materia;
-//      estudiante → su curso con matrícula activa;
-//      acudiente → el/los curso(s) de sus estudiantes a cargo
+//      de su institución + los de su(s) propio(s) grado(s):
+//      docente → grados donde dirige o dicta materia;
+//      estudiante → su grado con matrícula activa;
+//      acudiente → el/los grado(s) de sus estudiantes a cargo
 //      (tabla acudientes_estudiantes, mismo patrón que en
 //      notas.controller.js/asistencia.controller.js).
 // ============================================================
 
 const pool = require('../config/db');
 const {
-  condicionMateriaEnGrupo,
-  condicionDocenteEnGrupo,
-} = require('../utils/materias-curso.util');
+  condicionMateriaEnGrado,
+  condicionDocenteEnGrado,
+} = require('../utils/materias-grado.util');
 const { randomUUID } = require('crypto');
-const { publicarMensajeSistema } = require('../services/chat-curso.service'); // Ronda F (F5)
+const { publicarMensajeSistema } = require('../services/chat-grado.service'); // Ronda F (F5)
 
 const TIPOS_VALIDOS = ['general', 'cierre_periodo', 'otro'];
 
 const SELECT_BASE = `
-  SELECT e.id, e.institucion_id, e.grupo_id, e.periodo_id, e.titulo,
+  SELECT e.id, e.institucion_id, e.grado_id, e.periodo_id, e.titulo,
          e.descripcion, e.fecha, e.tipo, e.color_hex, e.creado_por,
          e.created_at,
          u.nombres AS creado_por_nombres, u.apellidos AS creado_por_apellidos,
-         gr.nombre AS grupo_nombre, gd.nombre AS grado_nombre,
+         gr.numero AS grado_numero, gd.numero AS curso_numero,
          pa.nombre AS periodo_nombre
   FROM calendario_eventos e
   JOIN usuarios u ON u.id = e.creado_por
-  LEFT JOIN grupos gr ON gr.id = e.grupo_id
-  LEFT JOIN grados gd ON gd.id = gr.grado_id
+  LEFT JOIN grados gr ON gr.id = e.grado_id
+  LEFT JOIN cursos gd ON gd.id = gr.curso_id
   LEFT JOIN periodos_academicos pa ON pa.id = e.periodo_id
 `;
 
-// Devuelve el grupo (con institucion_id) o null si no existe.
-async function datosGrupo(grupoId) {
-  if (!grupoId) return null;
+// Devuelve el grado (con institucion_id) o null si no existe.
+async function datosGrado(gradoId) {
+  if (!gradoId) return null;
   const [rows] = await pool.query(
     `SELECT g.id, g.director_id, gr.institucion_id
-     FROM grupos g JOIN grados gr ON gr.id = g.grado_id
+     FROM grados g JOIN cursos gr ON gr.id = g.curso_id
      WHERE g.id = ?`,
-    [grupoId]
+    [gradoId]
   );
   return rows.length ? rows[0] : null;
 }
 
-// admin/superadmin de la institución, o el docente director de ESE grupo.
-// grupo === null solo lo puede admin/superadmin (evento de todo el colegio).
-async function puedeGestionar(req, grupo) {
+// admin/superadmin de la institución, o el docente director de ESE grado.
+// grado === null solo lo puede admin/superadmin (evento de todo el colegio).
+async function puedeGestionar(req, grado) {
   const { rol, institucion_id: institucionId, id: usuarioId } = req.usuario;
   if (rol === 'superadmin') return true;
   if (rol === 'admin') {
-    if (!grupo) return true; // evento de todo el colegio: solo hace falta ser admin
-    return grupo.institucion_id === institucionId;
+    if (!grado) return true; // evento de todo el colegio: solo hace falta ser admin
+    return grado.institucion_id === institucionId;
   }
-  if (rol === 'docente' && grupo) {
-    return grupo.director_id === usuarioId;
+  if (rol === 'docente' && grado) {
+    return grado.director_id === usuarioId;
   }
   return false;
 }
 
-// Grupos donde el usuario es director o dicta alguna materia (docente).
-async function gruposDelDocente(docenteId) {
+// Grados donde el usuario es director o dicta alguna materia (docente).
+async function gradosDelDocente(docenteId) {
   const [rows] = await pool.query(
     `SELECT DISTINCT g.id
-     FROM grupos g
+     FROM grados g
      WHERE g.director_id = ? OR EXISTS (
        SELECT 1
        FROM docentes_materias dm
        JOIN materias m ON m.id = dm.materia_id AND m.activa = TRUE
        WHERE dm.docente_id = ?
-         AND ${condicionDocenteEnGrupo('dm', 'm', 'g.id')}
-         AND ${condicionMateriaEnGrupo('m', 'g.id')}
+         AND ${condicionDocenteEnGrado('dm', 'm', 'g.id')}
+         AND ${condicionMateriaEnGrado('m', 'g.id')}
      )`,
     [docenteId, docenteId]
   );
   return rows.map(r => r.id);
 }
 
-// Curso(s) activo(s) del estudiante.
-async function gruposDelEstudiante(estudianteId) {
+// Grado(s) activo(s) del estudiante.
+async function gradosDelEstudiante(estudianteId) {
   const [rows] = await pool.query(
-    `SELECT grupo_id FROM matriculas WHERE estudiante_id = ? AND estado = 'activa'`,
+    `SELECT grado_id FROM matriculas WHERE estudiante_id = ? AND estado = 'activa'`,
     [estudianteId]
   );
-  return rows.map(r => r.grupo_id);
+  return rows.map(r => r.grado_id);
 }
 
-// Curso(s) de los estudiantes a cargo del acudiente.
-async function gruposDelAcudiente(acudienteId) {
+// Grado(s) de los estudiantes a cargo del acudiente.
+async function gradosDelAcudiente(acudienteId) {
   const [rows] = await pool.query(
-    `SELECT DISTINCT mt.grupo_id
+    `SELECT DISTINCT mt.grado_id
      FROM acudientes_estudiantes ae
      JOIN matriculas mt ON mt.estudiante_id = ae.estudiante_id AND mt.estado = 'activa'
      WHERE ae.acudiente_id = ?`,
     [acudienteId]
   );
-  return rows.map(r => r.grupo_id);
+  return rows.map(r => r.grado_id);
 }
 
 // ────────────────────────────────────────────────────────────
-//  GET /api/calendario/eventos?desde=YYYY-MM-DD&hasta=YYYY-MM-DD&grupo_id=
-//  Eventos generales de la institución + los del/los curso(s) que le
+//  GET /api/calendario/eventos?desde=YYYY-MM-DD&hasta=YYYY-MM-DD&grado_id=
+//  Eventos generales de la institución + los del/los grado(s) que le
 //  corresponden al usuario según su rol.
 // ────────────────────────────────────────────────────────────
 exports.listarEventos = async (req, res) => {
   const { rol, institucion_id: institucionId, id: usuarioId } = req.usuario;
-  const { desde, hasta, grupo_id: grupoIdFiltro } = req.query;
+  const { desde, hasta, grado_id: gradoIdFiltro } = req.query;
 
   if (!institucionId) {
     return res.status(400).json({ ok: false, mensaje: 'Tu cuenta no tiene una institución asociada.' });
   }
 
   try {
-    let gruposVisibles = null; // null = todos los de la institución (admin/superadmin)
-    if (rol === 'docente')    gruposVisibles = await gruposDelDocente(usuarioId);
-    if (rol === 'estudiante') gruposVisibles = await gruposDelEstudiante(usuarioId);
-    if (rol === 'acudiente')  gruposVisibles = await gruposDelAcudiente(usuarioId);
+    let gradosVisibles = null; // null = todos los de la institución (admin/superadmin)
+    if (rol === 'docente')    gradosVisibles = await gradosDelDocente(usuarioId);
+    if (rol === 'estudiante') gradosVisibles = await gradosDelEstudiante(usuarioId);
+    if (rol === 'acudiente')  gradosVisibles = await gradosDelAcudiente(usuarioId);
 
     const condiciones = [`e.institucion_id = ?`];
     const params = [institucionId];
 
-    if (gruposVisibles === null) {
-      // admin/superadmin: todo el colegio (generales + de cualquier curso)
-    } else if (gruposVisibles.length === 0) {
-      condiciones.push(`e.grupo_id IS NULL`);
+    if (gradosVisibles === null) {
+      // admin/superadmin: todo el colegio (generales + de cualquier grado)
+    } else if (gradosVisibles.length === 0) {
+      condiciones.push(`e.grado_id IS NULL`);
     } else {
-      condiciones.push(`(e.grupo_id IS NULL OR e.grupo_id IN (${gruposVisibles.map(() => '?').join(',')}))`);
-      params.push(...gruposVisibles);
+      condiciones.push(`(e.grado_id IS NULL OR e.grado_id IN (${gradosVisibles.map(() => '?').join(',')}))`);
+      params.push(...gradosVisibles);
     }
 
-    if (grupoIdFiltro) {
-      condiciones.push(`e.grupo_id = ?`);
-      params.push(grupoIdFiltro);
+    if (gradoIdFiltro) {
+      condiciones.push(`e.grado_id = ?`);
+      params.push(gradoIdFiltro);
     }
     if (desde) { condiciones.push(`e.fecha >= ?`); params.push(desde); }
     if (hasta) { condiciones.push(`e.fecha <= ?`); params.push(hasta); }
@@ -164,11 +164,11 @@ exports.listarEventos = async (req, res) => {
 
 // ────────────────────────────────────────────────────────────
 //  POST /api/calendario/eventos
-//  { grupo_id?, periodo_id?, titulo, descripcion?, fecha, tipo?, color_hex? }
-//  grupo_id ausente/null → evento de todo el colegio (solo admin/superadmin).
+//  { grado_id?, periodo_id?, titulo, descripcion?, fecha, tipo?, color_hex? }
+//  grado_id ausente/null → evento de todo el colegio (solo admin/superadmin).
 // ────────────────────────────────────────────────────────────
 exports.crearEvento = async (req, res) => {
-  const { grupo_id, periodo_id, titulo, descripcion, fecha, tipo, color_hex } = req.body;
+  const { grado_id, periodo_id, titulo, descripcion, fecha, tipo, color_hex } = req.body;
   const institucionId = req.usuario.institucion_id;
 
   if (!institucionId) {
@@ -183,15 +183,15 @@ exports.crearEvento = async (req, res) => {
   const tipoFinal = TIPOS_VALIDOS.includes(tipo) ? tipo : 'general';
 
   try {
-    const grupo = grupo_id ? await datosGrupo(grupo_id) : null;
-    if (grupo_id && !grupo) {
-      return res.status(404).json({ ok: false, mensaje: 'El curso indicado no existe.' });
+    const grado = grado_id ? await datosGrado(grado_id) : null;
+    if (grado_id && !grado) {
+      return res.status(404).json({ ok: false, mensaje: 'El grado indicado no existe.' });
     }
-    if (grupo && grupo.institucion_id !== institucionId) {
-      return res.status(403).json({ ok: false, mensaje: 'Ese curso no pertenece a tu institución.' });
+    if (grado && grado.institucion_id !== institucionId) {
+      return res.status(403).json({ ok: false, mensaje: 'Ese grado no pertenece a tu institución.' });
     }
-    if (!(await puedeGestionar(req, grupo))) {
-      return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para crear eventos ahí. Solo el admin del colegio o el director de ese curso puntual pueden.' });
+    if (!(await puedeGestionar(req, grado))) {
+      return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para crear eventos ahí. Solo el admin del colegio o el director de ese grado puntual pueden.' });
     }
 
     // periodo_id es solo informativo (referencia opcional al cierre de un
@@ -210,23 +210,23 @@ exports.crearEvento = async (req, res) => {
     const id = randomUUID();
     await pool.query(
       `INSERT INTO calendario_eventos
-         (id, institucion_id, grupo_id, periodo_id, creado_por, titulo, descripcion, fecha, tipo, color_hex)
+         (id, institucion_id, grado_id, periodo_id, creado_por, titulo, descripcion, fecha, tipo, color_hex)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, institucionId, grupo_id || null, periodo_id || null, req.usuario.id,
+      [id, institucionId, grado_id || null, periodo_id || null, req.usuario.id,
        titulo.trim(), descripcion?.trim() || null, fecha, tipoFinal, color_hex || null]
     );
 
-    // Chat del curso (Ronda F, F5): el cierre de periodo avisa en el chat
-    // del curso (o de todos los cursos si el evento es institucional) que
+    // Chat del grado (Ronda F, F5): el cierre de periodo avisa en el chat
+    // del grado (o de todos los grados si el evento es institucional) que
     // las actividades de ese periodo ya no aceptan entregas.
     if (tipoFinal === 'cierre_periodo') {
       const fechaTxt = new Date(fecha + 'T00:00:00').toLocaleDateString('es-CO');
       const texto = `🔒 Cierre de periodo: "${titulo.trim()}" (${fechaTxt}). Las actividades de ese periodo ya no aceptan entregas.`;
-      if (grupo_id) {
-        await publicarMensajeSistema(grupo_id, { evento: 'actividad_cerrada', texto });
+      if (grado_id) {
+        await publicarMensajeSistema(grado_id, { evento: 'actividad_cerrada', texto });
       } else {
         const [todos] = await pool.query(
-          `SELECT g.id FROM grupos g JOIN grados gr ON gr.id = g.grado_id
+          `SELECT g.id FROM grados g JOIN cursos gr ON gr.id = g.curso_id
             WHERE gr.institucion_id = ? AND g.activo = TRUE`,
           [institucionId]
         );
@@ -260,8 +260,8 @@ exports.actualizarEvento = async (req, res) => {
       return res.status(404).json({ ok: false, mensaje: 'El evento no existe.' });
     }
     const evento = rows[0];
-    const grupo = await datosGrupo(evento.grupo_id);
-    if (!(await puedeGestionar(req, grupo))) {
+    const grado = await datosGrado(evento.grado_id);
+    if (!(await puedeGestionar(req, grado))) {
       return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para editar este evento.' });
     }
 
@@ -305,8 +305,8 @@ exports.eliminarEvento = async (req, res) => {
       return res.status(404).json({ ok: false, mensaje: 'El evento no existe.' });
     }
     const evento = rows[0];
-    const grupo = await datosGrupo(evento.grupo_id);
-    if (!(await puedeGestionar(req, grupo))) {
+    const grado = await datosGrado(evento.grado_id);
+    if (!(await puedeGestionar(req, grado))) {
       return res.status(403).json({ ok: false, mensaje: 'No tienes permiso para eliminar este evento.' });
     }
 
@@ -319,38 +319,38 @@ exports.eliminarEvento = async (req, res) => {
 };
 
 // ────────────────────────────────────────────────────────────
-//  GET /api/calendario/mis-cursos
-//  Cursos donde el usuario puede crear eventos (para el <select> del
+//  GET /api/calendario/mis-grados
+//  Grados donde el usuario puede crear eventos (para el <select> del
 //  formulario): admin/superadmin → todos los de su institución; docente
 //  → solo los que dirige (no basta con dictar materia para crear).
 // ────────────────────────────────────────────────────────────
-exports.misCursosParaEventos = async (req, res) => {
+exports.misGradosParaEventos = async (req, res) => {
   const { rol, institucion_id: institucionId, id: usuarioId } = req.usuario;
 
   try {
     if (rol === 'admin' || rol === 'superadmin') {
       const [rows] = await pool.query(
-        `SELECT g.id, g.nombre AS grupo_nombre, gd.nombre AS grado_nombre
-         FROM grupos g JOIN grados gd ON gd.id = g.grado_id
+        `SELECT g.id, g.numero AS grado_numero, gd.numero AS curso_numero
+         FROM grados g JOIN cursos gd ON gd.id = g.curso_id
          WHERE gd.institucion_id = ? AND g.activo = TRUE
-         ORDER BY gd.orden, g.nombre`,
+         ORDER BY gd.numero, g.numero`,
         [institucionId]
       );
-      return res.json({ ok: true, cursos: rows });
+      return res.json({ ok: true, grados: rows });
     }
     if (rol === 'docente') {
       const [rows] = await pool.query(
-        `SELECT g.id, g.nombre AS grupo_nombre, gd.nombre AS grado_nombre
-         FROM grupos g JOIN grados gd ON gd.id = g.grado_id
+        `SELECT g.id, g.numero AS grado_numero, gd.numero AS curso_numero
+         FROM grados g JOIN cursos gd ON gd.id = g.curso_id
          WHERE g.director_id = ?
-         ORDER BY gd.orden, g.nombre`,
+         ORDER BY gd.numero, g.numero`,
         [usuarioId]
       );
-      return res.json({ ok: true, cursos: rows });
+      return res.json({ ok: true, grados: rows });
     }
-    return res.json({ ok: true, cursos: [] });
+    return res.json({ ok: true, grados: [] });
   } catch (err) {
-    console.error('misCursosParaEventos error:', err.message);
+    console.error('misGradosParaEventos error:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno del servidor.' });
   }
 };

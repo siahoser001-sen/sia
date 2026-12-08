@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SIA — Unirme con código de clase</title>
+  <title>SIA — Unirme con código de matrícula</title>
   <script>
   try {
     var claves = { scale:'sia_ui_scale', contrast:'sia_alto_contraste', motion:'sia_movimiento', density:'sia_densidad', accent:'sia_acento', radius:'sia_redondez' };
@@ -442,14 +442,14 @@ var miniFondos = '';
 
 <div class="sia-fondo"></div>
 
-<!-- PASO 1: unirse con código de clase (documento + nombre + código) -->
+<!-- PASO 1: unirse con código de matrícula del grado -->
 <div class="form-contenedor" id="pantallaCodigo">
   <div class="logo-sigla">SIA</div>
-  <h2 class="form-titulo">Unirme con código de clase</h2>
-  <p class="form-subtitulo">Pídele el código a tu director de curso. Con él quedas inscrito en tu institución y en tu curso al instante.</p>
+  <h2 class="form-titulo">Unirme con código de matrícula</h2>
+  <p class="form-subtitulo">Pídele a tu director el código de matrícula del grado. Con él quedas inscrito en tu institución y en ese grado.</p>
 
   <div class="banner-advertencia">
-    ⚠️ Esto es solo para tu <b>primer</b> ingreso. Si ya creaste tu contraseña antes, no uses este formulario: <a href="login.html" style="color:#FDE68A">inicia sesión</a> normal con tu documento.
+    Esto es solo para tu <b>primer</b> ingreso. Si ya creaste tu contraseña antes, no uses este formulario: <a href="login.html" style="color:#FDE68A">inicia sesión</a> normal con tu documento.
   </div>
 
   <div class="msg-error" id="msgErrorCodigo"></div>
@@ -489,12 +489,12 @@ var miniFondos = '';
     </div>
 
     <div class="campo">
-      <label>Código de clase *</label>
+      <label>Código de matrícula del grado *</label>
       <input type="text" id="codigo" placeholder="Ej: A7K3M9PQ" maxlength="8"
              style="text-transform:uppercase;letter-spacing:0.15em;font-weight:700" required />
     </div>
 
-    <button type="submit" class="btn-crear" id="btnUnirse">Unirme a mi curso</button>
+    <button type="submit" class="btn-crear" id="btnUnirse">Matricularme en el grado</button>
   </form>
 
   <div class="pie-form">¿Ya tienes contraseña? <a href="login.html">Inicia sesión</a></div>
@@ -597,7 +597,7 @@ var miniFondos = '';
         msgError.textContent = data.mensaje || 'No se pudo completar el registro.';
         msgError.classList.add('visible');
         btn.disabled = false;
-        btn.textContent = 'Unirme a mi curso';
+        btn.textContent = 'Matricularme en el grado';
         return;
       }
 
@@ -611,7 +611,7 @@ var miniFondos = '';
       msgError.textContent = 'Error de conexión. Intenta de nuevo.';
       msgError.classList.add('visible');
       btn.disabled = false;
-      btn.textContent = 'Unirme a mi curso';
+      btn.textContent = 'Matricularme en el grado';
     }
   });
 
@@ -678,7 +678,7 @@ var miniFondos = '';
         }
         return;
       }
-      msgOk.textContent = '✅ Todo listo. Entrando...';
+      msgOk.textContent = 'Todo listo. Entrando...';
       msgOk.classList.add('visible');
       setTimeout(() => { window.location.href = 'dashboard.html'; }, 1200);
     } catch {

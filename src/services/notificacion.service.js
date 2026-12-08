@@ -32,16 +32,16 @@ async function nombreInstitucionDe(destinatarioId) {
   return rows[0]?.nombre || null;
 }
 
-async function resolverDestinoActividad({ ref_id, ref_tabla, materia_id, grupo_id, actividad_id }) {
+async function resolverDestinoActividad({ ref_id, ref_tabla, materia_id, grado_id, actividad_id }) {
   let tarea = null;
-  if (!materia_id || !grupo_id || !actividad_id) {
+  if (!materia_id || !grado_id || !actividad_id) {
     // Las notificaciones de calificación guardan el id de tarea en ref_id.
     const tareaId = ref_tabla === 'tareas' || ref_tabla === 'entregas_tareas'
       ? ref_id
       : null;
     if (tareaId) {
       const [rows] = await pool.query(
-        `SELECT id, materia_id, grupo_id FROM tareas WHERE id = ? LIMIT 1`,
+        `SELECT id, materia_id, grado_id FROM tareas WHERE id = ? LIMIT 1`,
         [tareaId]
       );
       tarea = rows[0] || null;
@@ -49,26 +49,26 @@ async function resolverDestinoActividad({ ref_id, ref_tabla, materia_id, grupo_i
   }
   return {
     materia_id: materia_id || tarea?.materia_id || null,
-    grupo_id: grupo_id || tarea?.grupo_id || null,
+    grado_id: grado_id || tarea?.grado_id || null,
     actividad_id: actividad_id || tarea?.id || null,
   };
 }
 
 async function crearNotificacion({
   destinatario, tipo, titulo, mensaje, ref_id = null, ref_tabla = null,
-  materia_id = null, grupo_id = null, actividad_id = null, institucion_nombre = null,
+  materia_id = null, grado_id = null, actividad_id = null, institucion_nombre = null,
 }) {
   try {
-    const destino = await resolverDestinoActividad({ ref_id, ref_tabla, materia_id, grupo_id, actividad_id });
+    const destino = await resolverDestinoActividad({ ref_id, ref_tabla, materia_id, grado_id, actividad_id });
     const nombre = institucion_nombre || (await nombreInstitucionDe(destinatario)) || 'tu institución';
     await pool.query(
       `INSERT INTO notificaciones
-         (id, destinatario, tipo, titulo, mensaje, ref_id, ref_tabla, materia_id, grupo_id, actividad_id)
+         (id, destinatario, tipo, titulo, mensaje, ref_id, ref_tabla, materia_id, grado_id, actividad_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [randomUUID(), destinatario, tipo,
        aplicarInstitucion(titulo, nombre),
        aplicarInstitucion(mensaje, nombre),
-       ref_id, ref_tabla, destino.materia_id, destino.grupo_id, destino.actividad_id]
+       ref_id, ref_tabla, destino.materia_id, destino.grado_id, destino.actividad_id]
     );
     if (io) io.to(`usuario:${destinatario}`).emit('notificaciones:update');
   } catch (err) {
@@ -81,11 +81,11 @@ async function crearNotificacion({
 // resuelto porque normalmente todos comparten una sola institución.
 async function crearNotificacionLote({
   destinatarios, tipo, titulo, mensaje, ref_id = null, ref_tabla = null,
-  materia_id = null, grupo_id = null, actividad_id = null, institucion_nombre = null,
+  materia_id = null, grado_id = null, actividad_id = null, institucion_nombre = null,
 }) {
   if (!Array.isArray(destinatarios) || !destinatarios.length) return;
   try {
-    const destino = await resolverDestinoActividad({ ref_id, ref_tabla, materia_id, grupo_id, actividad_id });
+    const destino = await resolverDestinoActividad({ ref_id, ref_tabla, materia_id, grado_id, actividad_id });
     const nombre        = institucion_nombre || 'tu institución';
     const tituloFinal   = aplicarInstitucion(titulo, nombre);
     const mensajeFinal  = aplicarInstitucion(mensaje, nombre);
@@ -98,12 +98,12 @@ async function crearNotificacionLote({
       for (const dest of lote) {
         params.push(
           dest, tipo, tituloFinal, mensajeFinal, ref_id, ref_tabla,
-          destino.materia_id, destino.grupo_id, destino.actividad_id
+          destino.materia_id, destino.grado_id, destino.actividad_id
         );
       }
       await pool.query(
         `INSERT INTO notificaciones
-           (destinatario, tipo, titulo, mensaje, ref_id, ref_tabla, materia_id, grupo_id, actividad_id)
+           (destinatario, tipo, titulo, mensaje, ref_id, ref_tabla, materia_id, grado_id, actividad_id)
          VALUES ${placeholders}`,
         params
       );

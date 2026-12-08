@@ -9,9 +9,9 @@ const pool    = require('../config/db');
 const ctrl    = require('../controllers/clases.controller');
 const { authMiddleware, soloRoles } = require('../middleware/auth.middleware');
 const {
-  condicionMateriaEnGrupo,
-  condicionDocenteEnGrupo,
-} = require('../utils/materias-curso.util');
+  condicionMateriaEnGrado,
+  condicionDocenteEnGrado,
+} = require('../utils/materias-grado.util');
 
 router.use(authMiddleware);
 
@@ -40,8 +40,8 @@ async function perteneceAMateria(req, res, next) {
          JOIN materias m ON m.id = dm.materia_id
          JOIN matriculas mt ON mt.estudiante_id = ? AND mt.estado = 'activa'
          WHERE dm.id = ? AND m.activa = TRUE
-           AND ${condicionDocenteEnGrupo('dm', 'm', 'mt.grupo_id')}
-           AND ${condicionMateriaEnGrupo('m', 'mt.grupo_id')}`,
+           AND ${condicionDocenteEnGrado('dm', 'm', 'mt.grado_id')}
+           AND ${condicionMateriaEnGrado('m', 'mt.grado_id')}`,
         [usuarioId, docenteMateriaId]
       );
       if (!rows.length) {
@@ -53,7 +53,7 @@ async function perteneceAMateria(req, res, next) {
     // admin / superadmin: acceso de solo lectura permitido, sin validación extra
     if (rol === 'admin' || rol === 'superadmin') return next();
 
-    return res.status(403).json({ ok: false, mensaje: 'Rol sin acceso a este recurso.' });
+    return res.status(403).json({ ok: false, mensaje: 'Rol sin acceso a este regrado.' });
   } catch (err) {
     console.error('perteneceAMateria error:', err.message);
     return res.status(500).json({ ok: false, mensaje: 'Error interno.' });

@@ -16,7 +16,7 @@ router.delete('/:id', soloRoles('docente'), ctrl.eliminar);
 
 router.get('/estudiante/:estudianteId/materia/:materiaId', ctrl.listarPorEstudianteMateria); // valida rol internamente
 router.get('/promedio/:estudianteId/materia/:materiaId/periodo/:periodoId', ctrl.promedioEstudiante);
-router.get('/promedios-grupo/:grupoId/materia/:materiaId/periodo/:periodoId',
-  soloRoles('admin', 'superadmin', 'docente'), ctrl.promediosGrupo);
+router.get('/promedios-grado/:gradoId/materia/:materiaId/periodo/:periodoId',
+  soloRoles('admin', 'superadmin', 'docente'), ctrl.promediosGrado);
 
 module.exports = router;
